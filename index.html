@@ -196,7 +196,7 @@
       <div class="import-steps">
         <article class="step-card s1">
           <div class="step-num">1</div><h3>Accedi con Epic (ufficiale)</h3>
-          <p class="muted small">Apri la pagina di login ufficiale Epic e accedi. Non inserire mai la password in questo sito: Epic non la condivide con terze parti.</p>
+          <p class="muted small">Apri la pagina di login ufficiale Epic e accedi. Non inserire mai la password in questo sito: Epic non la condivide con terze parti. <b style="color:#fff">Nota:</b> confermare qui non carica i giochi da solo — i giochi veri arrivano con lo step 2 (scansione/manifesti) o 3 qui sotto.</p>
           <button class="btn epic block" data-open-epic><span class="epic-e">E</span> Apri login ufficiale Epic</button>
           <label class="fld small-fld">Nome visualizzato Epic (per personalizzare)<input id="epicNameInput" class="input" placeholder="es. ShadowFox_IT"></label>
           <button class="btn primary block" id="btnMarkConnected">Ho effettuato l’accesso su Epic ✓</button>
@@ -209,7 +209,7 @@
           <code class="path">C:\ProgramData\Epic\EpicGamesLauncher\Data\Manifests</code>
           <p class="muted small">Su Linux (Legendary/Heroic): <code>~/.config/legendary/manifests</code> · Epic/GOG via Heroic: <code>~/.config/heroic/</code></p>
           <button class="btn primary block" id="btnLocalScan">⚡ Scansiona automaticamente il mio PC</button>
-          <p class="muted small">Solo in locale, con il sito aperto via <code>python3 server.py</code>: il server legge da solo i manifesti Epic/Legendary/Heroic sul tuo disco. Online (Netlify) la pagina pubblica non può leggere il disco: usa trascinamento o picker qui sotto.</p>
+          <p class="muted small">Solo in locale, con il sito aperto via <code>python3 server.py</code>: il server legge da solo i manifesti Epic/Legendary/Heroic sul tuo disco. Se apri il file senza server, questa scansione non è disponibile: usa trascinamento o picker qui sotto (stesso contenuto).</p>
           <div class="dropzone" id="dropFolder">
             <b>⬇ Trascina qui i file .item</b><span class="muted small">oppure</span>
             <label class="btn ghost sm">Scegli la cartella Manifests<input type="file" id="inputFolder" webkitdirectory multiple hidden></label>
@@ -256,6 +256,7 @@
     <div class="epic-logo-big">E</div>
     <h2>Accedi con il tuo account <span class="grad-text">Epic Games</span></h2>
     <p class="muted">Per sicurezza Epic lascia il login solo alle sue pagine ufficiali e non espone la libreria personale a siti esterni. SHOWDOWN non chiede né conserva password.</p>
+    <div class="epic-note"><b>Leggi prima di iniziare:</b> Epic non consente a questo sito di scaricare la lista dei tuoi giochi dall’account. Dopo l’accesso sulla pagina ufficiale, i giochi si caricano **solo** con l’importazione dai file sul tuo PC (manifesti del Launcher o scansione locale, sezione Importa): è rapido e la libreria vera sostituisce quella dimostrativa.</div>
     <ol class="login-steps">
       <li><b>Apri il login ufficiale Epic</b><span>epicgames.com/id — accedi come fai sempre nel Launcher.</span></li>
       <li><b>Dimmi il tuo nome Epic</b><span>Lo userò per personalizzare la tua SHOWDOWN (avatar e saluto).</span></li>
@@ -263,8 +264,9 @@
     </ol>
     <label class="fld">Nome visualizzato Epic<input id="epicNameModal" class="input" placeholder="es. ShadowFox_IT"></label>
     <div class="row gap"><a class="btn epic grow" href="https://www.epicgames.com/id/login?redirectUrl=https%3A%2F%2Fstore.epicgames.com%2Fit" target="_blank" rel="noopener"><span class="epic-e">E</span> Vai al login ufficiale Epic ↗</a></div>
-    <button class="btn primary block" id="btnMarkConnected2">Ho effettuato l’accesso — collega SHOWDOWN ✓</button>
-    <p class="muted small center">Puoi anche saltare tutto: i metodi 2 e 3 nella pagina Importa funzionano senza account collegato.</p>
+    <button class="btn primary block" id="btnMarkConnected2">Ho effettuato l’accesso su Epic ✓</button>
+    <button class="btn ghost block" id="btnModalToImport">Salta il login: vai a Importa manifesti →</button>
+    <p class="muted small center">Puoi anche saltare tutto: i metodi 2 e 3 nella pagina Importa funzionano senza account confermato.</p>
   </div>
 </div>
 

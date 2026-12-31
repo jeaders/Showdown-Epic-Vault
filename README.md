@@ -7,7 +7,6 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Licenza MIT" src="https://img.shields.io/badge/License-MIT-blue.svg"></a>
-  <img alt="Deploy consigliato Netlify & GitHub Pages" src="https://img.shields.io/badge/Deploy-Netlify%20%C2%B7%20GitHub%20Pages-00C7B7.svg">
   <img alt="Nessuna build richiesta" src="https://img.shields.io/badge/Build-nessuna%20richiesta-brightgreen.svg">
   <img alt="100% statico HTML CSS JS" src="https://img.shields.io/badge/Stack-HTML%20%C2%B7%20CSS%20%C2%B7%20JS-f06529.svg">
 </p>
@@ -37,8 +36,10 @@
 
 ### Libreria Epic, contata e verificata
 - **Conteggio in tempo reale**: giochi totali, ottimali sul tuo PC, giocabili, con compromessi, non compatibili e GB complessivi.
-- **Catalogo di 38 titoli Epic** con filtri per genere, ricerca, preferiti e ordinamento (anche “più facili da far girare”).
+- **Catalogo di 38 titoli Epic** con filtri per genere, ricerca (anche con `Ctrl+K` o `/`), preferiti e ordinamento (anche “più facili da far girare”).
+- **Indicatore spazio su ogni card**: “✓ Ci entra nei X GB liberi” / “✕ Supera i X GB liberi” in base allo spazio dichiarato nella scheda PC.
 - **Libreria demo** caricata al primo avvio per vedere subito come funziona; si svuota con un clic per importare la tua vera collezione.
+- L’ultima sezione visitata viene ricordata al riavvio, come in un launcher vero.
 
 ### Compatibilità PC automatica
 - **Rilevamento nel browser**: GPU (WebGL) classificata su un database da 60+ modelli con punteggio di potenza, core CPU, RAM, schermo, sistema operativo e spazio stimato.
@@ -47,9 +48,9 @@
 - **Sezione “Il mio PC”** con gauge animate, riepilogo compatibilità e classifiche dei giochi più pesanti/leggeri della tua libreria.
 
 ### Prima di installare: trailer e screenshot
-- **Trailer ufficiale inline nella scheda**: dal feed Steam in locale (HLS, anche più trailer), oppure **embed YouTube ufficiale** quando il sito è online.
+- **Trailer ufficiale inline nella scheda**: dal feed Steam in locale (HLS, anche più trailer), oppure **embed YouTube ufficiale** come riserva quando il feed non risponde.
 - Tutti e 38 i trailer YouTube del catalogo sono **ID verificati uno a uno** (titolo corrispondente al trailer ufficiale del publisher: Rockstar, PlayStation, CD Projekt, Bandai Namco, EA…).
-- **Galleria screenshot** ufficiali ingrandibili (lightbox), descrizione del gameplay con pannelli caratteristica, anno/genere/dimensioni e pulsante alla pagina Epic.
+- **Galleria screenshot** ufficiali ingrandibili (lightbox), descrizione del gameplay con pannelli caratteristica, anno/genere/dimensioni, pulsante “Pagina Epic” e pulsante per aggiungere/rimuovere dalla libreria.
 
 ### Importa la tua libreria Epic
 | Metodo | Come |
@@ -58,12 +59,21 @@
 | **Cartella Manifests** | Trascina i file `.item` da `C:\ProgramData\Epic\EpicGamesLauncher\Data\Manifests` (Windows) o seleziona la cartella col picker (supporta anche la scansione di cartelle trascinate) |
 | **File** | `.json` (export Legendary/Heroic, `installed.json`), `.txt`/`.csv`, pagina HTML salvata, manifesti singoli |
 | **Elenco incollato** | Un nome per riga, oppure separati da virgole/punto e virgola, direttamente nella textarea |
-| **Login Epic** | Pulsante che apre il **login ufficiale** Epic (mai password in questo sito) e personalizza l’esperienza col tuo nome visualizzato |
+| **Login Epic** | Pulsante che apre il **login ufficiale** Epic (mai password in questo sito) e personalizza l’esperienza col tuo nome visualizzato — vedi la sezione seguente per cosa fa davvero |
 
-Epic non offre API pubbliche per leggere la libreria personale a siti terzi: i manifesti locali sono il metodo reale e sicuro — lo stesso usato da Legendary/Heroic. I giochi fuori catalogo vengono aggiunti come “personalizzati” e ne puoi impostare la fascia di potenza per ottenere il verdetto PC.
+### Come funziona davvero il collegamento a Epic — leggila prima di iniziare
+
+Questa è la parte che crea più confusione, quindi è scritta senza giri di parole:
+
+1. **Il login avviene solo su Epic.** Il pulsante “Accedi con Epic” apre la pagina ufficiale `epicgames.com/id/login` in una nuova scheda. Lì fai login **lato Epic**: SHOWDOWN non vede la tua password (non devi mai inserirla qui) e **Epic non invia a questo sito né un token né la lista dei tuoi giochi**.
+2. **“Ho effettuato l’accesso” salva solo il tuo nome.** Quando confermi, SHOWDOWN memorizza nel browser il nome visualizzato Epic che hai scritto, per mostrarti avatar e saluto personalizzati. **Questo passaggio da solo non trova nessun gioco**: è normale che la libreria resti quella dimostrativa finché non importi davvero i tuoi titoli.
+3. **I giochi veri arrivano dai file sul tuo PC, non dai server Epic.** Scansione locale (`server.py`), manifesti `.item` del Launcher, file esportati o elenco incollato: in tutti i casi sono **i tuoi file locali** a essere letti nel browser. Nessun dato dell’account lascia il computer.
+4. **Perché non in automatico dai server Epic?** Epic non espone la libreria personale a siti/applicazioni terze: un OAuth “vero” richiederebbe un’app sviluppatore approvata da Epic e un backend con segreti lato server, con accesso comunque limitato ai prodotti di quell’app — non a un fan-site. Il metodo dei manifesti è lo stesso usato da strumenti consolidati come Legendary e Heroic, ed è quello reale e sicuro per un uso personale.
+
+In sintesi: **login Epic = identità/personalizzazione; scansione o import = i tuoi giochi.** Se dopo il login la libreria non cambia, è il comportamento corretto: vai in **Importa da Epic** e usa la scansione locale o la cartella Manifests.
 
 ### Privacy e dati
-- **Tutto resta nel tuo browser** (localStorage): libreria, preferiti, spec PC, nome Epic. Nessun account SHOWDOWN, nessun tracciamento.
+- **Tutto resta nel tuo browser** (localStorage): libreria, preferiti, spec PC, nome Epic, ultima sezione. Nessun account SHOWDOWN, nessun tracciamento.
 - Il sito **non chiede né conserva password Epic**; il login avviene solo sulle pagine ufficiali Epic.
 - `server.py` è in ascolto solo su `127.0.0.1` (localhost) e fa da ponte verso i feed pubblici: nessun dato personale lascia il PC.
 
@@ -85,31 +95,6 @@ Requisiti: un browser moderno (Chrome/Edge/Firefox/Safari). Per trailer e copert
 
 ---
 
-## Renderlo live (oltre al locale)
-
-SHOWDOWN è un **sito statico** (HTML/CSS/JS, nessuna build): pubblicarlo richiede pochi minuti, gratis.
-
-### Opzione A — GitHub Pages (il più veloce: sei già su GitHub)
-1. Apri la repo → **Settings → Pages**
-2. *Source:* **Deploy from a branch** → branch `main`, cartella `/ (root)` → **Save**
-3. Attendi 1–2 minuti: il sito è live a `https://TUO-USERNAME.github.io/Showdown---Epic-Vault/`
-4. A ogni `git push` successivo, GitHub Pages aggiorna il sito da solo.
-
-### Opzione B — Netlify (consigliato: incluso `netlify.toml` già pronto)
-1. [app.netlify.com](https://app.netlify.com) → *Add new site → Import an existing project* → **GitHub** → scegli questa repo
-2. Lascia build command vuoto e publish `.` (già impostati in `netlify.toml`) → **Deploy site**
-3. URL pubblico `https://NOME.netlify.app` (rinominabile gratis in *Site settings → Change site name*; dominio personalizzato collegabile in seguito)
-4. **Senza GitHub:** *Sites → “deploy without connecting to GitHub?”* → trascina la cartella del progetto. Fatto.
-
-### Opzione C — Vercel
-[vercel.com](https://vercel.com) → *Add New → Project* → importa la repo → framework preset **Other** → *Deploy*. Equivalente a Netlify per questo progetto.
-
-> **Nota:** su hosting statico non gira `server.py`, quindi non ci sono il ponte Steam multi-trailer né la **scansione automatica del PC** (una pagina pubblica non può leggere il tuo disco). Restano comunque: embed YouTube ufficiali inline per tutti i 38 giochi, screenshot, import da file/picker ed elenco, e tutti i verdetti di compatibilità. In locale con `server.py` hai anche HLS multi-trailer e scansione con un clic.
-
-**Aggiornamenti del sito live:** modifica i file → `git commit` → `git push` → Pages/Netlify ripubblicano da soli in ~1 minuto.
-
----
-
 ## Struttura del progetto
 
 ```
@@ -122,7 +107,6 @@ assets/images/logo.png      # logo 512px (sidebar, Open Graph)
 assets/images/banner.png    # banner repo/social 1280×640
 assets/screenshots/         # screenshot del sito usati in questo README
 server.py                   # server locale: feed Steam + scansione manifesti (solo localhost)
-netlify.toml                # configurazione deploy Netlify (nessuna build)
 LICENSE                     # licenza MIT
 ```
 
@@ -132,7 +116,8 @@ HTML5 · CSS3 (glassmorphism, aurora animate, particelle canvas, responsive) · 
 
 ## Roadmap possibile
 
-- Scansione locale già inclusa; in futuro: promemoria update giochi, confronto con più configurazioni salvate (“PC di casa / portatile”), esportazione della libreria in PDF/CSV.
+- Sito di presentazione separato, una volta chiuso il launcher locale.
+- Promemoria update giochi, confronto con più configurazioni salvate (“PC di casa / portatile”), esportazione della libreria in PDF/CSV.
 
 ---
 

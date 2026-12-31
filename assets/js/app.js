@@ -10,7 +10,7 @@ var GPU_DB=window.SHOWDOWN_GPU_DB||[];
 var CPU_PRESETS=window.SHOWDOWN_CPU_PRESETS||[];
 var YT_MAP=window.SHOWDOWN_YT||{};
 CATALOG.forEach(function(g){ if(YT_MAP[g.id]) g.yt=YT_MAP[g.id]; });
-var LS={lib:"showdown_lib_v1",custom:"showdown_custom_v1",fav:"showdown_fav_v1",pc:"showdown_pc_auto_v1",ov:"showdown_pc_ov_v1",epic:"showdown_epic_v1",demo:"showdown_demo_seen_v1"};
+var LS={lib:"showdown_lib_v1",custom:"showdown_custom_v1",fav:"showdown_fav_v1",pc:"showdown_pc_auto_v1",ov:"showdown_pc_ov_v1",epic:"showdown_epic_v1",demo:"showdown_demo_seen_v1",view:"showdown_view_v1"};
 function lsGet(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function lsDel(k){try{localStorage.removeItem(k)}catch(e){}}
@@ -147,6 +147,7 @@ function cardHTML(g,ev,inLib,delay){
       '<div class="card-title" title="'+esc(g.title)+'">'+esc(g.title)+'</div>'+
       '<div class="card-sub">'+(g.year||"")+(g.custom?" · personalizzato":"")+' · <span class="fps-est">'+esc(ev.short)+'</span></div>'+
       '<div class="card-tags">'+tags+'</div>'+
+      ((g.size&&ev.pc.storageGB!=null)?('<div class="card-fit '+(ev.pc.storageGB>=g.size?"fit-ok":"fit-no")+'">'+(ev.pc.storageGB>=g.size?("✓ Ci entra nei "+ev.pc.storageGB+" GB liberi"):("✕ Supera i "+ev.pc.storageGB+" GB liberi"))+'</div>'):"")+
       '<div class="card-foot"><span class="card-size"><b>'+(g.size||"?")+'</b> GB</span>'+btn+'</div>'+
     '</div></article>';
 }
@@ -377,7 +378,8 @@ function detailHTML(g,ev){
     '<h2>'+esc(g.title)+'</h2><p class="d-sub">'+esc(ev.label)+' · '+esc(ev.fpsText)+'</p>'+
     '<div class="d-actions"><button class="btn primary" data-dtab-link="video">▶ &nbsp;Trailer &amp; screenshot</button>'+
     '<button class="btn '+(inLibrary(g.id)?"ghost":"primary")+'" data-toggle-lib="'+g.id+'">'+(inLibrary(g.id)?"✓ Nella tua libreria — rimuovi":"＋ Aggiungi alla mia libreria")+'</button>'+
-    '<button class="btn ghost" data-fav="'+g.id+'">'+(fav?"★ Preferito":"☆ Preferito")+'</button></div></div></div>'+
+    '<button class="btn ghost" data-fav="'+g.id+'">'+(fav?"★ Preferito":"☆ Preferito")+'</button>'+
+    '<a class="btn ghost" target="_blank" rel="noopener" href="https://store.epicgames.com/it/browse?q='+encodeURIComponent(g.title)+'">Pagina Epic ↗</a></div></div></div>'+
     '<div class="d-body"><div class="d-tabs">'+
       '<button class="d-tab on" data-dtab="overview">Panoramica &amp; gameplay</button>'+
       '<button class="d-tab" data-dtab="video">Video &amp; screenshot</button>'+
@@ -676,6 +678,7 @@ function toast(msg,type){
 function switchView(name){
   $$(".view").forEach(function(v){v.classList.toggle("active",v.id==="view-"+name)});
   $$(".nav-btn").forEach(function(b){b.classList.toggle("active",b.getAttribute("data-view")===name)});
+  lsSet(LS.view,name);
   $("#sidebar").classList.remove("open"); $("#sidebarScrim").classList.remove("on");
   window.scrollTo({top:0,behavior:"smooth"});
 }
@@ -742,12 +745,16 @@ function bindEvents(){
     if(open){openDetail(open.getAttribute("data-open-game"),open.getAttribute("data-tab")||null);return}
   });
   document.addEventListener("keydown",function(e){
+    var tag=(document.activeElement&&document.activeElement.tagName)||"";
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();var s=$("#globalSearch");s.focus();s.select();return}
+    if(e.key==="/"&&!/INPUT|TEXTAREA|SELECT/.test(tag)){e.preventDefault();var s2=$("#globalSearch");s2.focus();s2.select();return}
     if(e.key==="Escape"){$("#lightbox").hidden=true;if(!$("#epicModal").hidden){$("#epicModal").hidden=true;document.body.style.overflow=""}if(!$("#detailModal").hidden)closeDetail();}
   });
   $("#lightbox").addEventListener("click",function(){this.hidden=true});
   $("#topEpicBtn").addEventListener("click",function(){ if(epicUser) switchView("import"); });
   $("#btnMarkConnected").addEventListener("click",markEpicConnected);
   $("#btnMarkConnected2").addEventListener("click",markEpicConnected);
+  $("#btnModalToImport").addEventListener("click",function(){$("#epicModal").hidden=true;document.body.style.overflow="";switchView("import");});
   $("#btnGoImport").addEventListener("click",function(){switchView("import")});
   $("#btnDismissDemo").addEventListener("click",function(){lsSet(LS.demo,true);renderStats()});
   /* PC override */
@@ -840,6 +847,8 @@ function init(){
   renderStats(); renderPC();
   detectPC().then(function(){ renderAll(); });
   renderAll();
+  var lastView=lsGet(LS.view,null);
+  if(lastView&&document.getElementById("view-"+lastView))switchView(lastView);
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init); else init();
 })();
