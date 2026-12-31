@@ -534,6 +534,7 @@ function importTitles(rawList,sourceLabel){
     if(title.length<2)return;
     var key=norm(title); if(seen[key])return; seen[key]=1;
     if(/^https?:/i.test(title))return;
+    if(NON_GAME_TITLES.indexOf(key)>=0){skipped.push(title);return}
     var m=matchCatalog(title);
     if(m){
       if(inLibrary(m.game.id))already.push(m.game.title);
@@ -562,16 +563,22 @@ function showImportReport(r){
   panel.scrollIntoView({behavior:"smooth",block:"nearest"});
 }
 function parseTextList(text){
-  return String(text||"").split(/\r?\n/).map(function(l){
-    return l.trim().replace(/^[-•\u2022*]\s*/,"").replace(/^\d+[.)]\s*/,"").replace(/^["']|["']$/g,"").trim();
-  }).filter(function(l){return l.length>=2&&!/^https?:/i.test(l)});
+  var out=[];
+  String(text||"").split(/\r?\n/).forEach(function(line){
+    line.split(/[,;]/).forEach(function(p){
+      var t=p.trim().replace(/^[-•\u2022*]\s*/,"").replace(/^\d+[.)]\s*/,"").replace(/^["']|["']$/g,"").trim();
+      if(t.length>=2&&!/^https?:/i.test(t))out.push(t);
+    });
+  });
+  return out;
 }
+var NON_GAME_TITLES=["epic online services","unreal engine","epic games launcher","epic launcher","easy anti cheat","easyanticheat","battleye","mod io","modio"];
 function extractTitles(obj,out,depth){
   if(depth>6)return;
   if(typeof obj==="string"){if(obj.trim().length>=2)out.push(obj);return}
   if(Array.isArray(obj)){obj.forEach(function(v){extractTitles(v,out,depth+1)});return}
   if(obj&&typeof obj==="object"){
-    var keys=["DisplayName","displayName","name","title","appTitle","AppName"];
+    var keys=["DisplayName","displayName","app_title","appTitle","game_title","product_name","name","title","AppName"];
     for(var i=0;i<keys.length;i++){if(typeof obj[keys[i]]==="string"){out.push(obj[keys[i]]);return}}
     var containers=["games","library","installed","items","results","data","ownedGames"];
     var found=false;
@@ -640,10 +647,12 @@ function updateEpicUI(){
     guest.hidden=true; user.hidden=false;
     $("#sideUsername").textContent=epicUser.name;
     $("#sideAvatar").textContent=(epicUser.name.charAt(0)||"E").toUpperCase();
+    topBtn.removeAttribute("data-open-epic"); topBtn.title="Apri Importa da Epic";
     topBtn.innerHTML='<span class="avatar" style="width:26px;height:26px;font-size:.8rem">'+esc((epicUser.name.charAt(0)||"E").toUpperCase())+'</span> '+esc(epicUser.name);
-    $("#epicConnStatus").innerHTML='<span class="ok-t">✓ Collegata come <b>'+esc(epicUser.name)+'</b> — ora trascina i manifesti qui sotto.</span>';
+    $("#epicConnStatus").innerHTML='<span class="ok-t">✓ Accesso confermato come <b>'+esc(epicUser.name)+'</b> — ora trascina i manifesti qui sotto.</span>';
   }else{
     guest.hidden=false; user.hidden=true;
+    topBtn.setAttribute("data-open-epic",""); topBtn.title="Accedi con Epic";
     topBtn.innerHTML='<span class="epic-e">E</span> <span class="epic-txt">Accedi con Epic</span>';
     $("#epicConnStatus").textContent="";
   }
@@ -651,8 +660,9 @@ function updateEpicUI(){
 function markEpicConnected(){
   var name=($("#epicNameModal")&&$("#epicNameModal").value.trim())||($("#epicNameInput")&&$("#epicNameInput").value.trim())||"Giocatore Epic";
   epicUser={name:name,at:new Date().toISOString()}; lsSet(LS.epic,epicUser);
+  var m1=$("#epicNameModal"),m2=$("#epicNameInput"); if(m1)m1.value=name; if(m2)m2.value=name;
   updateEpicUI(); $("#epicModal").hidden=true; document.body.style.overflow="";
-  toast("Account Epic collegato come "+name+". Ora importa i manifesti del Launcher per caricare i tuoi giochi.","ok");
+  toast("Accesso Epic confermato per <b>"+esc(name)+"</b>. Ora importa i manifesti del Launcher per caricare i tuoi giochi.","ok");
   switchView("import");
 }
 
@@ -735,6 +745,7 @@ function bindEvents(){
     if(e.key==="Escape"){$("#lightbox").hidden=true;if(!$("#epicModal").hidden){$("#epicModal").hidden=true;document.body.style.overflow=""}if(!$("#detailModal").hidden)closeDetail();}
   });
   $("#lightbox").addEventListener("click",function(){this.hidden=true});
+  $("#topEpicBtn").addEventListener("click",function(){ if(epicUser) switchView("import"); });
   $("#btnMarkConnected").addEventListener("click",markEpicConnected);
   $("#btnMarkConnected2").addEventListener("click",markEpicConnected);
   $("#btnGoImport").addEventListener("click",function(){switchView("import")});
