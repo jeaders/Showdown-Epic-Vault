@@ -59,22 +59,21 @@
 | **Cartella Manifests** | Trascina i file `.item` da `C:\ProgramData\Epic\EpicGamesLauncher\Data\Manifests` (Windows) o seleziona la cartella col picker (supporta anche la scansione di cartelle trascinate) |
 | **File** | `.json` (export Legendary/Heroic, `installed.json`), `.txt`/`.csv`, pagina HTML salvata, manifesti singoli |
 | **Elenco incollato** | Un nome per riga, oppure separati da virgole/punto e virgola, direttamente nella textarea |
-| **Login Epic** | Pulsante che apre il **login ufficiale** Epic (mai password in questo sito) e personalizza l’esperienza col tuo nome visualizzato — vedi la sezione seguente per cosa fa davvero |
 
-### Come funziona davvero il collegamento a Epic — leggila prima di iniziare
+### Collegamento a Epic: perché non c’è un login (e come SHOWDOWN trova i tuoi giochi)
 
-Questa è la parte che crea più confusione, quindi è scritta senza giri di parole:
+Questa è la parte che crea più confusione, quindi è scritta senza giri di parole. **SHOWDOWN non ha un login Epic, di proposito:**
 
-1. **Il login avviene solo su Epic.** Il pulsante “Accedi con Epic” apre la pagina ufficiale `epicgames.com/id/login` in una nuova scheda. Lì fai login **lato Epic**: SHOWDOWN non vede la tua password (non devi mai inserirla qui) e **Epic non invia a questo sito né un token né la lista dei tuoi giochi**.
-2. **“Ho effettuato l’accesso” salva solo il tuo nome.** Quando confermi, SHOWDOWN memorizza nel browser il nome visualizzato Epic che hai scritto, per mostrarti avatar e saluto personalizzati. **Questo passaggio da solo non trova nessun gioco**: è normale che la libreria resti quella dimostrativa finché non importi davvero i tuoi titoli.
-3. **I giochi veri arrivano dai file sul tuo PC, non dai server Epic.** Scansione locale (`server.py`), manifesti `.item` del Launcher, file esportati o elenco incollato: in tutti i casi sono **i tuoi file locali** a essere letti nel browser. Nessun dato dell’account lascia il computer.
-4. **Perché non in automatico dai server Epic?** Epic non espone la libreria personale a siti/applicazioni terze: un OAuth “vero” richiederebbe un’app sviluppatore approvata da Epic e un backend con segreti lato server, con accesso comunque limitato ai prodotti di quell’app — non a un fan-site. Il metodo dei manifesti è lo stesso usato da strumenti consolidati come Legendary e Heroic, ed è quello reale e sicuro per un uso personale.
+1. **Epic non espone la libreria personale a terze parti.** Non esiste un’API pubblica che un sito come questo possa chiamare per dire “dammi i giochi dell’account di questo utente”. Senza quella API, un pulsante “login” non potrebbe comunque scaricare nessuna libreria.
+2. **Un OAuth “vero” non è fattibile per questo progetto.** Richiederebbe un’app sviluppatore registrata e approvata da Epic, più un backend che custodisca il *client secret* (un sito statico non può nasconderlo nel codice pubblicato) — e anche così l’accesso sarebbe limitato ai prodotti registrati in quell’app/sandbox, non alla libreria personale di un utente. Per questo motivo il vecchio pulsante di login è stato **rimosso**: salvava solo un nome visualizzato e non trovava nessun gioco, generando confusione.
+3. **I giochi arrivano dai file sul tuo PC, non dai server Epic.** Scansione locale (`server.py`), manifesti `.item` del Launcher Epic, file esportati da Legendary/Heroic o elenco incollato: in tutti i casi sono **i tuoi file locali** a essere letti nel browser. Nessuna password, nessun token, nessun dato dell’account lascia il computer.
+4. **Cosa trova la scansione:** i giochi registrati/installati dal Launcher Epic (o da Legendary/Heroic) su quel PC. Per l’intera libreria cloud, anche dei titoli mai installati su quel PC, usa l’esportazione di Legendary (`legendary list-games`) o Heroic e importa il JSON.
 
-In sintesi: **login Epic = identità/personalizzazione; scansione o import = i tuoi giochi.** Se dopo il login la libreria non cambia, è il comportamento corretto: vai in **Importa da Epic** e usa la scansione locale o la cartella Manifests.
+In sintesi: **niente login e niente password; apri “Importa da Epic”, usa la scansione locale o la cartella Manifests, e la tua libreria vera sostituisce quella dimostrativa.**
 
 ### Privacy e dati
-- **Tutto resta nel tuo browser** (localStorage): libreria, preferiti, spec PC, nome Epic, ultima sezione. Nessun account SHOWDOWN, nessun tracciamento.
-- Il sito **non chiede né conserva password Epic**; il login avviene solo sulle pagine ufficiali Epic.
+- **Tutto resta nel tuo browser** (localStorage): libreria, preferiti, spec PC, ultima sezione. Nessun account SHOWDOWN, nessun tracciamento.
+- SHOWDOWN **non ha un login Epic e non chiede credenziali o token**: Epic non espone la libreria personale a terze parti (vedi la sezione sopra); i giochi sono letti dai tuoi file locali, direttamente nel browser.
 - `server.py` è in ascolto solo su `127.0.0.1` (localhost) e fa da ponte verso i feed pubblici: nessun dato personale lascia il PC.
 
 ---

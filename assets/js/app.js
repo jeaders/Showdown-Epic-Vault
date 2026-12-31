@@ -10,7 +10,7 @@ var GPU_DB=window.SHOWDOWN_GPU_DB||[];
 var CPU_PRESETS=window.SHOWDOWN_CPU_PRESETS||[];
 var YT_MAP=window.SHOWDOWN_YT||{};
 CATALOG.forEach(function(g){ if(YT_MAP[g.id]) g.yt=YT_MAP[g.id]; });
-var LS={lib:"showdown_lib_v1",custom:"showdown_custom_v1",fav:"showdown_fav_v1",pc:"showdown_pc_auto_v1",ov:"showdown_pc_ov_v1",epic:"showdown_epic_v1",demo:"showdown_demo_seen_v1",view:"showdown_view_v1"};
+var LS={lib:"showdown_lib_v1",custom:"showdown_custom_v1",fav:"showdown_fav_v1",pc:"showdown_pc_auto_v1",ov:"showdown_pc_ov_v1",demo:"showdown_demo_seen_v1",view:"showdown_view_v1"};
 function lsGet(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function lsDel(k){try{localStorage.removeItem(k)}catch(e){}}
@@ -29,7 +29,6 @@ var firstVisit=(library===null);
 if(firstVisit) library=DEMO_IDS.slice();
 var customGames=lsGet(LS.custom,{});
 var favorites=lsGet(LS.fav,[]);
-var epicUser=lsGet(LS.epic,null);
 var autoPC=lsGet(LS.pc,{cores:8,ram:16,os:"Windows",res:"—",gpuName:"Rilevamento…",gpuScore:40,rawGpu:"",storageGB:null,conn:""});
 var overrides=lsGet(LS.ov,{});
 var libFilter="all", catGenre="Tutti", searchQ="";
@@ -186,7 +185,7 @@ function renderHero(){
   if(!heroGames.length){wrap.innerHTML="";cont.innerHTML="";dots.innerHTML="";return}
   wrap.innerHTML=heroGames.map(function(g,i){
     var hu=heroUrl(g);
-    return '<div class="hero-slide'+(i===0?" on":"")+'">'+(hu?'<img alt="" src="'+hu+'" onerror="this.remove();this.parentNode.insertAdjacentHTML(\'beforeend\',\'\')">'+fallbackArt(g,true):fallbackArt(g,true))+'</div>';
+    return '<div class="hero-slide'+(i===0?" on":"")+'">'+(hu?'<img alt="" src="'+hu+'" onerror="this.remove()">'+fallbackArt(g,true):fallbackArt(g,true))+'</div>';
   }).join("");
   dots.innerHTML=heroGames.map(function(g,i){return '<button data-hero="'+i+'" class="'+(i===0?"on":"")+'" aria-label="Slide '+(i+1)+'"></button>'}).join("");
   renderHeroSlide();
@@ -642,32 +641,6 @@ async function handleDrop(e){
   if(files.length)importFiles(files,"trascinamento");
 }
 
-/* ---------------- EPIC LOGIN ---------------- */
-function updateEpicUI(){
-  var guest=$("#sideEpicGuest"),user=$("#sideEpicUser"),topBtn=$("#topEpicBtn");
-  if(epicUser&&epicUser.name){
-    guest.hidden=true; user.hidden=false;
-    $("#sideUsername").textContent=epicUser.name;
-    $("#sideAvatar").textContent=(epicUser.name.charAt(0)||"E").toUpperCase();
-    topBtn.removeAttribute("data-open-epic"); topBtn.title="Apri Importa da Epic";
-    topBtn.innerHTML='<span class="avatar" style="width:26px;height:26px;font-size:.8rem">'+esc((epicUser.name.charAt(0)||"E").toUpperCase())+'</span> '+esc(epicUser.name);
-    $("#epicConnStatus").innerHTML='<span class="ok-t">✓ Accesso confermato come <b>'+esc(epicUser.name)+'</b> — ora trascina i manifesti qui sotto.</span>';
-  }else{
-    guest.hidden=false; user.hidden=true;
-    topBtn.setAttribute("data-open-epic",""); topBtn.title="Accedi con Epic";
-    topBtn.innerHTML='<span class="epic-e">E</span> <span class="epic-txt">Accedi con Epic</span>';
-    $("#epicConnStatus").textContent="";
-  }
-}
-function markEpicConnected(){
-  var name=($("#epicNameModal")&&$("#epicNameModal").value.trim())||($("#epicNameInput")&&$("#epicNameInput").value.trim())||"Giocatore Epic";
-  epicUser={name:name,at:new Date().toISOString()}; lsSet(LS.epic,epicUser);
-  var m1=$("#epicNameModal"),m2=$("#epicNameInput"); if(m1)m1.value=name; if(m2)m2.value=name;
-  updateEpicUI(); $("#epicModal").hidden=true; document.body.style.overflow="";
-  toast("Accesso Epic confermato per <b>"+esc(name)+"</b>. Ora importa i manifesti del Launcher per caricare i tuoi giochi.","ok");
-  switchView("import");
-}
-
 /* ---------------- TOAST / VIEWS ---------------- */
 function toast(msg,type){
   var box=$("#toasts"); var el=document.createElement("div");
@@ -702,7 +675,7 @@ function initParticles(){
 }
 
 /* ---------------- RENDER ALL ---------------- */
-function renderAll(){ renderStats(); renderHero(); renderHome(); renderLibrary(); renderCatalog(); renderPC(); updateEpicUI(); }
+function renderAll(){ renderStats(); renderHero(); renderHome(); renderLibrary(); renderCatalog(); renderPC(); }
 
 /* ---------------- EVENTI ---------------- */
 function bindEvents(){
@@ -716,10 +689,8 @@ function bindEvents(){
   $("#libSort").addEventListener("change",renderLibrary);
   $("#catSort").addEventListener("change",renderCatalog);
   $("#catFilters").addEventListener("click",function(e){var b=e.target.closest("[data-genre]");if(!b)return;catGenre=b.getAttribute("data-genre");renderCatalog()});
-  /* apertura modali Epic */
+  /* delega click globale */
   document.addEventListener("click",function(e){
-    if(e.target.closest("[data-open-epic]")){$("#epicModal").hidden=false;document.body.style.overflow="hidden";return}
-    if(e.target.closest("[data-close-epic]")){$("#epicModal").hidden=true;document.body.style.overflow="";return}
     var presetBtn=e.target.closest("[data-preset]");
     if(presetBtn){applyPreset(presetBtn.getAttribute("data-game"),presetBtn.getAttribute("data-preset"));return}
     var movieBtn=e.target.closest("[data-movie]");
@@ -748,14 +719,9 @@ function bindEvents(){
     var tag=(document.activeElement&&document.activeElement.tagName)||"";
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();var s=$("#globalSearch");s.focus();s.select();return}
     if(e.key==="/"&&!/INPUT|TEXTAREA|SELECT/.test(tag)){e.preventDefault();var s2=$("#globalSearch");s2.focus();s2.select();return}
-    if(e.key==="Escape"){$("#lightbox").hidden=true;if(!$("#epicModal").hidden){$("#epicModal").hidden=true;document.body.style.overflow=""}if(!$("#detailModal").hidden)closeDetail();}
+    if(e.key==="Escape"){$("#lightbox").hidden=true;if(!$("#detailModal").hidden)closeDetail();}
   });
   $("#lightbox").addEventListener("click",function(){this.hidden=true});
-  $("#topEpicBtn").addEventListener("click",function(){ if(epicUser) switchView("import"); });
-  $("#btnMarkConnected").addEventListener("click",markEpicConnected);
-  $("#btnMarkConnected2").addEventListener("click",markEpicConnected);
-  $("#btnModalToImport").addEventListener("click",function(){$("#epicModal").hidden=true;document.body.style.overflow="";switchView("import");});
-  $("#btnGoImport").addEventListener("click",function(){switchView("import")});
   $("#btnDismissDemo").addEventListener("click",function(){lsSet(LS.demo,true);renderStats()});
   /* PC override */
   $("#btnApplyOv").addEventListener("click",function(){
@@ -842,7 +808,6 @@ function removeFromLibrary(id){
 function init(){
   bindEvents();
   populateOverrides();
-  updateEpicUI();
   initParticles();
   renderStats(); renderPC();
   detectPC().then(function(){ renderAll(); });
