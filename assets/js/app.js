@@ -780,6 +780,23 @@ function bindEvents(){
   });
   document.addEventListener("dragover",function(e){e.preventDefault()});
   document.addEventListener("drop",function(e){if(!e.target.closest(".dropzone"))e.preventDefault()});
+  $("#btnLocalScan").addEventListener("click",async function(){
+    var btn=this; btn.disabled=true; var old=btn.innerHTML; btn.innerHTML="Scansione del PC in corso…";
+    try{
+      var r=await fetch("/api/local-scan");
+      if(!r.ok)throw new Error("endpoint assente");
+      var data=await r.json();
+      var names=(data&&data.names)||[];
+      if(!names.length){
+        toast("Nessun manifesto trovato nelle cartelle Epic/Legendary/Heroic di questo PC. Se il Launcher Epic è installato, controlla che i giochi siano installati oppure usa il picker qui sotto.","warn");
+      }else{
+        importTitles(names,"scansione locale del PC ("+names.length+" manifesti da "+((data.dirs||[]).length||1)+" cartelle)");
+      }
+    }catch(e){
+      toast("Scansione automatica disponibile solo in locale: apri il sito con <b>python3 server.py</b> sul tuo PC. Online usa la cartella Manifests qui sotto — è lo stesso contenuto.","bad");
+    }
+    btn.disabled=false; btn.innerHTML=old;
+  });
   $("#btnLoadDemo").addEventListener("click",function(){
     library=DEMO_IDS.slice(); saveLib(); lsDel(LS.demo); renderAll();
     toast("Libreria dimostrativa caricata: 12 giochi. Importa la tua vera collezione quando vuoi.","ok");

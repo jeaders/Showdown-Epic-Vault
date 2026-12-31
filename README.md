@@ -18,7 +18,7 @@
 - **Compatibilità per gioco**: confronto voce per voce minimi vs consigliati vs il tuo PC, verdetto (Ottimale / Giocabile / Con compromessi / Non compatibile) e stima FPS.
 - **Scheda completa prima di installare**: descrizione gameplay, trailer ufficiale inline, galleria screenshot ingrandibili.
 - **Catalogo di 38 titoli Epic** con requisiti reali, filtri per genere e ordinamento per facilità di esecuzione.
-- **Importazione libreria Epic**: login ufficiale Epic (nessuna password nel sito) + manifesti `.item` del Launcher, file `.json/.txt/.csv/.html`, elenchi incollati, export Legendary/Heroic. Epic non offre API pubbliche per la libreria personale a siti terzi: i manifesti locali sono la via reale e sicura.
+- **Importazione libreria Epic**: login ufficiale Epic (nessuna password nel sito) + manifesti `.item` del Launcher, file `.json/.txt/.csv/.html`, elenchi incollati, export Legendary/Heroic. **In locale**, `server.py` espone `/api/local-scan`: il pulsante “Scansiona automaticamente il mio PC” legge da solo i manifesti Epic/Legendary/Heroic sul disco (solo nomi dei giochi, nessun token/cookie). Epic non offre API pubbliche per la libreria personale a siti terzi: i manifesti locali sono la via reale e sicura.
 - Dati salvati **solo nel browser** (localStorage): libreria, preferiti, spec PC, account collegato.
 
 ## Avvio locale (con trailer inline)
@@ -51,7 +51,7 @@ python3 server.py          # oppure: python3 server.py 8765
 ### Alternativa: Vercel
 È altrettanto semplice: vercel.com → *Add New → Project* → importa la repo GitHub → framework preset *Other* → *Deploy*. Per questo progetto statico non offre vantaggi rispetto a Netlify, quindi resta la seconda scelta.
 
-> Nota online: su Netlify/Vercel non c’è `server.py`, quindi il feed Steam multi-trailer non è disponibile — ma i trailer ufficiali si vedono comunque inline tramite embed YouTube (uno per ciascuno dei 38 titoli del catalogo, ID verificato), oltre a screenshot, copertine e link a YouTube/Epic. In locale con `server.py` vedi anche gli altri trailer HLS dal feed Steam. Libreria e verdetti PC funzionano identici ovunque.
+> Nota online: su Netlify/Vercel non c’è `server.py`, quindi il feed Steam multi-trailer non è disponibile — ma i trailer ufficiali si vedono comunque inline tramite embed YouTube (uno per ciascuno dei 38 titoli del catalogo, ID verificato), oltre a screenshot, copertine e link a YouTube/Epic. In locale con `server.py` vedi anche gli altri trailer HLS dal feed Steam. Libreria e verdetti PC funzionano identici ovunque. La **scansione automatica del PC** invece è solo locale (una pagina pubblica non può leggere il tuo disco): online si usa il picker/selettore della cartella Manifests — stesso contenuto, un passaggio in più.
 
 ## Struttura
 

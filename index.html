@@ -208,6 +208,8 @@
           <p class="muted small">Su Windows apri questa cartella in Esplora file, seleziona <b>tutti i file</b> e trascinali qui (o usa il pulsante e scegli la cartella):</p>
           <code class="path">C:\ProgramData\Epic\EpicGamesLauncher\Data\Manifests</code>
           <p class="muted small">Su Linux (Legendary/Heroic): <code>~/.config/legendary/manifests</code> · Epic/GOG via Heroic: <code>~/.config/heroic/</code></p>
+          <button class="btn primary block" id="btnLocalScan">⚡ Scansiona automaticamente il mio PC</button>
+          <p class="muted small">Solo in locale, con il sito aperto via <code>python3 server.py</code>: il server legge da solo i manifesti Epic/Legendary/Heroic sul tuo disco. Online (Netlify) la pagina pubblica non può leggere il disco: usa trascinamento o picker qui sotto.</p>
           <div class="dropzone" id="dropFolder">
             <b>⬇ Trascina qui i file .item</b><span class="muted small">oppure</span>
             <label class="btn ghost sm">Scegli la cartella Manifests<input type="file" id="inputFolder" webkitdirectory multiple hidden></label>
