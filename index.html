@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SHOWDOWN — La tua libreria Epic intelligente</title>
+<meta name="description" content="Conta i giochi Epic, scopri quali girano sul tuo PC, confronta requisiti minimi e consigliati, guarda trailer e screenshot prima di installare.">
+<meta property="og:title" content="SHOWDOWN — La tua libreria Epic intelligente">
+<meta property="og:description" content="Conta i giochi Epic, verifica la compatibilità col tuo PC e guarda trailer e screenshot prima di installare.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="assets/images/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800;900&family=Inter:wght@400;500;600;700;800&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+<link rel="icon" type="image/svg+xml" href="assets/images/logo.svg">
+<link rel="apple-touch-icon" href="assets/images/logo.png">
+</head>
+<body>
+<div class="bg-scene" aria-hidden="true">
+  <div class="aurora a1"></div><div class="aurora a2"></div><div class="aurora a3"></div>
+  <div class="grid-floor"></div><canvas id="particles"></canvas>
+</div>
+
+<div id="app">
+  <aside id="sidebar">
+    <div class="logo">
+      <img class="logo-img" src="assets/images/logo.png" alt="Logo SHOWDOWN" width="52" height="52">
+      <div><strong>SHOWDOWN</strong><span>EPIC VAULT · PC CHECK</span></div>
+    </div>
+
+    <nav class="nav" id="mainNav">
+      <button class="nav-btn active" data-view="home"><span class="ic">◆</span> Home</button>
+      <button class="nav-btn" data-view="library"><span class="ic">▦</span> La mia libreria <b id="navLibCount" class="pill">0</b></button>
+      <button class="nav-btn" data-view="catalog"><span class="ic">✦</span> Catalogo Epic</button>
+      <button class="nav-btn" data-view="pc"><span class="ic">⬢</span> Il mio PC <span id="navPcDot" class="live-dot" title="Spec rilevate"></span></button>
+      <button class="nav-btn" data-view="import"><span class="ic">↓</span> Importa da Epic</button>
+    </nav>
+
+    <div class="side-pc" id="sidePc">
+      <p class="side-label">IL TUO PC · RILEVAMENTO LIVE</p>
+      <div class="side-pc-row"><span>Schermata</span><b id="sideRes">—</b></div>
+      <div class="side-pc-row"><span>Core CPU</span><b id="sideCpu">—</b></div>
+      <div class="side-pc-row"><span>RAM</span><b id="sideRam">—</b></div>
+      <div class="side-pc-row gpu"><span>GPU</span><b id="sideGpu">Rilevo…</b></div>
+      <div class="gpu-meter"><i id="sideGpuBar"></i></div>
+      <p class="side-tier" id="sideTier">Analisi scheda video in corso…</p>
+      <button class="btn ghost sm block" id="btnRedetectSide">↻ Rileva di nuovo</button>
+    </div>
+
+    <div class="side-epic" id="sideEpic">
+      <p class="side-label">ACCOUNT EPIC</p>
+      <div id="sideEpicGuest">
+        <p class="muted small">Accedi sul sito ufficiale Epic, poi importa i manifesti del Launcher: è il metodo che legge davvero la tua libreria.</p>
+        <button class="btn epic sm block" data-open-epic>Accedi con Epic</button>
+      </div>
+      <div id="sideEpicUser" hidden>
+        <div class="user-row"><div class="avatar" id="sideAvatar">E</div><div><b id="sideUsername">Giocatore</b><span class="muted small block">Epic collegata ✓</span></div></div>
+        <button class="btn ghost sm block" id="btnGoImport">Importa la libreria →</button>
+      </div>
+    </div>
+    <p class="side-foot">Dati salvati solo nel tuo browser.<br>Nessuna password viene chiesta o conservata.</p>
+  </aside>
+  <div id="sidebarScrim"></div>
+
+  <main id="main">
+    <header id="topbar">
+      <button id="btnMenu" class="icon-btn" aria-label="Apri menu">☰</button>
+      <div class="search-wrap">
+        <span>⌕</span>
+        <input id="globalSearch" type="search" placeholder="Cerca un gioco nella tua libreria o nel catalogo…  (es. Cyberpunk, Elden Ring, GTA)">
+      </div>
+      <div class="top-pc-badge" id="topPcBadge" title="Apri scheda PC">—</div>
+      <button class="btn epic" id="topEpicBtn" data-open-epic><span class="epic-e">E</span> Accedi con Epic</button>
+    </header>
+
+    <!-- =============== HOME =============== -->
+    <section class="view active" id="view-home">
+      <div class="hero" id="hero">
+        <div class="hero-slides" id="heroSlides"></div>
+        <div class="hero-grad"></div>
+        <div class="hero-content" id="heroContent"></div>
+        <div class="hero-dots" id="heroDots"></div>
+      </div>
+
+      <div class="stats" id="statsRow">
+        <article class="stat c-cyan"><span class="stat-ic">▦</span><div><b id="statTotal">0</b><p>Giochi in libreria</p></div></article>
+        <article class="stat c-green"><span class="stat-ic">▶</span><div><b id="statOptimal">0</b><p>Ottimali sul tuo PC</p></div></article>
+        <article class="stat c-lime"><span class="stat-ic">✓</span><div><b id="statPlayable">0</b><p>Giocabili (anche con compromessi)</p></div></article>
+        <article class="stat c-red"><span class="stat-ic">✕</span><div><b id="statBlocked">0</b><p>Sopra le capacità del PC</p></div></article>
+        <article class="stat c-violet"><span class="stat-ic">⭱</span><div><b id="statSize">0 GB</b><p>Spazio totale giochi</p></div></article>
+      </div>
+
+      <div class="demo-banner" id="demoBanner">
+        <div><b>Stai guardando una libreria dimostrativa.</b><span> Importa i veri giochi del tuo account Epic in 30 secondi dai manifesti del Launcher — il conteggio e i verdetti “puoi giocarci?” si aggiorneranno subito.</span></div>
+        <div class="row gap"><button class="btn primary" data-goto="import">Importa la mia libreria Epic</button><button class="btn ghost" id="btnDismissDemo">Ho capito</button></div>
+      </div>
+
+      <div class="section-head"><div><p class="kicker">PRONTI SUL TUO PC</p><h2>Puoi giocarci <em>adesso</em></h2></div><button class="link-btn" data-goto="library">Vedi tutta la libreria →</button></div>
+      <div class="grid cards" id="homePlayable"></div>
+
+      <div class="section-head"><div><p class="kicker">DA SCOPRIRE PRIMA DI INSTALLARE</p><h2>Trailer, screenshot <em>e requisiti</em></h2></div><button class="link-btn" data-goto="catalog">Esplora il catalogo →</button></div>
+      <div class="grid cards" id="homeCatalog"></div>
+    </section>
+
+    <!-- =============== LIBRERIA =============== -->
+    <section class="view" id="view-library">
+      <div class="page-head">
+        <div><p class="kicker">LA MIA COLLEZIONE EPIC</p><h1>La tua libreria <span class="grad-text" id="libTitleCount">0 giochi</span></h1>
+        <p class="muted">Ogni scheda mostra subito se il gioco gira sul tuo PC. Clicca un gioco per trailer, screenshot, gameplay e confronto requisiti minimi / consigliati con le tue spec.</p></div>
+      </div>
+      <div class="toolbar">
+        <div class="chips" id="libFilters">
+          <button class="chip active" data-filter="all">Tutti</button>
+          <button class="chip ok" data-filter="optimal">Ottimali</button>
+          <button class="chip ok" data-filter="playable">Giocabili</button>
+          <button class="chip warn" data-filter="compromise">Con compromessi</button>
+          <button class="chip bad" data-filter="blocked">Non compatibili</button>
+          <button class="chip" data-filter="fav">★ Preferiti</button>
+        </div>
+        <select id="libSort" class="select">
+          <option value="added">Ordine di importazione</option>
+          <option value="name">Nome A–Z</option>
+          <option value="size">Dimensioni (più grandi)</option>
+          <option value="ease">Più facili da far girare</option>
+        </select>
+      </div>
+      <p class="result-line" id="libResultLine"></p>
+      <div class="grid cards" id="libraryGrid"></div>
+      <div class="empty" id="libraryEmpty" hidden>
+        <div class="empty-art">▦</div><h3>Nessun gioco qui (ancora)</h3>
+        <p>Importa la tua libreria Epic oppure aggiungi giochi dal catalogo.</p>
+        <div class="row gap center"><button class="btn primary" data-goto="import">Importa da Epic</button><button class="btn ghost" data-goto="catalog">Sfoglia il catalogo</button></div>
+      </div>
+    </section>
+
+    <!-- =============== CATALOGO =============== -->
+    <section class="view" id="view-catalog">
+      <div class="page-head">
+        <div><p class="kicker">CATALOGO COMPATIBILITÀ PC · 38 TITOLI EPIC</p><h1>Esplora prima, <span class="grad-text">installa dopo</span></h1>
+        <p class="muted">Grandi titoli disponibili su Epic Games Store con requisiti reali minimi e consigliati, trailer e screenshot. Aggiungi quelli che possiedi alla tua libreria con un clic.</p></div>
+      </div>
+      <div class="toolbar"><div class="chips" id="catFilters"></div>
+        <select id="catSort" class="select"><option value="pop">Più popolari</option><option value="name">Nome A–Z</option><option value="ease">Compatibilità PC</option><option value="size">Dimensioni</option></select>
+      </div>
+      <p class="result-line" id="catResultLine"></p>
+      <div class="grid cards" id="catalogGrid"></div>
+    </section>
+
+    <!-- =============== PC =============== -->
+    <section class="view" id="view-pc">
+      <div class="page-head">
+        <div><p class="kicker">RILEVAMENTO AUTOMATICO DEL SISTEMA</p><h1>Questo è <span class="grad-text">il tuo PC</span></h1>
+        <p class="muted">Il sito legge in automatico ciò che il browser può vedere (GPU, core, RAM, schermo). Per CPU e GPU esatte — che i browser non rivelano per privacy — scegli il modello qui sotto: i verdetti su ogni gioco si ricalcolano all’istante.</p></div>
+        <button class="btn primary" id="btnRedetect">↻ Rileva di nuovo</button>
+      </div>
+
+      <div class="pc-grid" id="pcGrid"></div>
+
+      <div class="panel-grid">
+        <div class="panel">
+          <h3>Precisa le tue spec <span class="tag">consigliato</span></h3>
+          <p class="muted small">Scegli i modelli reali del tuo PC (li trovi in Impostazioni → Sistema → Info su Windows, o in dxdiag).</p>
+          <label class="fld">Scheda video (GPU)<select id="ovGpu" class="select full"></select></label>
+          <label class="fld">Processore (CPU)<select id="ovCpu" class="select full"></select></label>
+          <label class="fld">RAM installata <b id="ovRamVal" class="grad-text">16 GB</b>
+            <input type="range" id="ovRam" min="4" max="64" step="2" value="16" class="range">
+            <span class="range-marks"><span>4</span><span>8</span><span>12</span><span>16</span><span>24</span><span>32</span><span>48</span><span>64 GB</span></span>
+          </label>
+          <label class="fld">Spazio libero sul disco SSD/HDD (GB)<input type="number" id="ovStorage" class="input" min="0" step="10" placeholder="es. 250"></label>
+          <div class="row gap"><button class="btn primary" id="btnApplyOv">Applica e ricalcola i giochi</button><button class="btn ghost" id="btnResetOv">Usa solo rilevamento</button></div>
+          <p class="muted small" id="ovStatus"></p>
+        </div>
+
+        <div class="panel">
+          <h3>Compatibilità in sintesi</h3>
+          <div class="compat-summary" id="compatSummary"></div>
+          <h4 class="mini-h">I più pesanti della tua libreria</h4><div id="pcHeaviest"></div>
+          <h4 class="mini-h">I più leggeri — girano ovunque</h4><div id="pcLightest"></div>
+        </div>
+      </div>
+      <div class="panel note-panel">
+        <h3>Cosa può e cosa non può rilevare un sito web</h3>
+        <div class="note-cols">
+          <div><b class="ok-t">✓ Rilevabile in automatico</b><ul><li>Modello GPU (WebGL) e relativa fascia di potenza</li><li>Core logici CPU, RAM approssimativa, sistema operativo</li><li>Risoluzione, refresh stimato, spazio quota browser</li></ul></div>
+          <div><b class="warn-t">Dicci tu il modello esatto</b><ul><li>Modello preciso di CPU (i5/Ryzen 5…): i browser lo nascondono</li><li>RAM oltre 8 GB: Chrome la limita per privacy</li><li>VRAM e disco libero reale: usa i selettori qui sopra</li></ul></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =============== IMPORT =============== -->
+    <section class="view" id="view-import">
+      <div class="page-head"><div><p class="kicker">PORTA QUI TUTTI I TUOI GIOCHI EPIC</p><h1>Importa la <span class="grad-text">tua libreria</span></h1>
+      <p class="muted">Epic non offre a siti terzi un’API per leggere la libreria personale: per questo SHOWDOWN importa i file reali che il Launcher Epic (o Legendary) ha già sul tuo disco. È il metodo usato anche da app mature come Legendary/Heroic.</p></div></div>
+
+      <div class="import-steps">
+        <article class="step-card s1">
+          <div class="step-num">1</div><h3>Accedi con Epic (ufficiale)</h3>
+          <p class="muted small">Apri la pagina di login ufficiale Epic e accedi. Non inserire mai la password in questo sito: Epic non la condivide con terze parti.</p>
+          <button class="btn epic block" data-open-epic><span class="epic-e">E</span> Apri login ufficiale Epic</button>
+          <label class="fld small-fld">Nome visualizzato Epic (per personalizzare)<input id="epicNameInput" class="input" placeholder="es. ShadowFox_IT"></label>
+          <button class="btn primary block" id="btnMarkConnected">Ho effettuato l’accesso su Epic ✓</button>
+          <p class="muted small" id="epicConnStatus"></p>
+        </article>
+
+        <article class="step-card s2">
+          <div class="step-num">2</div><h3>Importa i manifesti del Launcher</h3>
+          <p class="muted small">Su Windows apri questa cartella in Esplora file, seleziona <b>tutti i file</b> e trascinali qui (o usa il pulsante e scegli la cartella):</p>
+          <code class="path">C:\ProgramData\Epic\EpicGamesLauncher\Data\Manifests</code>
+          <p class="muted small">Su Linux (Legendary/Heroic): <code>~/.config/legendary/manifests</code> · Epic/GOG via Heroic: <code>~/.config/heroic/</code></p>
+          <div class="dropzone" id="dropFolder">
+            <b>⬇ Trascina qui i file .item</b><span class="muted small">oppure</span>
+            <label class="btn ghost sm">Scegli la cartella Manifests<input type="file" id="inputFolder" webkitdirectory multiple hidden></label>
+          </div>
+        </article>
+
+        <article class="step-card s3">
+          <div class="step-num">3</div><h3>Oppure incolla / carica un elenco</h3>
+          <p class="muted small">Un gioco per riga, un .txt/.csv/.json, oppure la pagina “Transazioni” salvata dal browser: li riconosciamo e li combiniamo col catalogo.</p>
+          <textarea id="pasteList" class="textarea" rows="6" placeholder="Grand Theft Auto V&#10;Cyberpunk 2077&#10;The Witcher 3: Wild Hunt&#10;Rocket League&#10;…"></textarea>
+          <label class="check"><input type="checkbox" id="chkCustom" checked> Aggiungi anche giochi fuori catalogo come “personalizzati” (potrai impostarne i requisiti)</label>
+          <div class="row gap"><button class="btn primary" id="btnImportPaste">Importa elenco</button>
+          <label class="btn ghost">Carica file<input type="file" id="inputFile" accept=".json,.txt,.csv,.html,.htm,.item" multiple hidden></label></div>
+        </article>
+      </div>
+
+      <div class="dropzone big" id="dropAnywhere">
+        <div class="dz-icon">⬆</div><b>Trascina qui qualsiasi file della tua libreria</b>
+        <span class="muted">.item · .json · .txt · .csv · .html — li analizziamo subito, senza caricarli su alcun server</span>
+      </div>
+
+      <div class="panel" id="importReportPanel" hidden><h3>Esito importazione</h3><div id="importReport"></div></div>
+
+      <div class="panel-grid">
+        <div class="panel"><h3>Hai già Legendary o Heroic?</h3><p class="muted small">Esporta la libreria e importa il JSON: con Legendary <code>legendary list-games</code>, da Heroic usa “Esporta libreria”. Sono supportati anche gli <code>installed.json</code>.</p></div>
+        <div class="panel"><h3>Gestione libreria demo</h3><p class="muted small">La libreria salvata resta nel browser (localStorage). Puoi ricaricare i 12 giochi dimostrativi o svuotare tutto per ripartire dalla tua vera collezione.</p>
+        <div class="row gap"><button class="btn ghost" id="btnLoadDemo">Carica libreria demo</button><button class="btn danger-ghost" id="btnClearLib">Svuota libreria</button></div></div>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <span><b>SHOWDOWN</b> — progetto fan-made, non affiliato a Epic Games. Requisiti: schede minime/consigliate pubbliche dei publisher. Trailer e screenshot: feed pubblici Steam/Epic del rispettivo publisher.</span>
+      <span>“Giocabile / non compatibile” è una stima tecnica basata sulle tue spec: driver aggiornati e SSD migliorano sempre l’esperienza.</span>
+    </footer>
+  </main>
+</div>
+
+<!-- LOGIN EPIC MODAL -->
+<div class="modal-wrap" id="epicModal" hidden>
+  <div class="modal-backdrop" data-close-epic></div>
+  <div class="modal epic-modal" role="dialog" aria-label="Accedi con Epic">
+    <button class="modal-x" data-close-epic aria-label="Chiudi">✕</button>
+    <div class="epic-logo-big">E</div>
+    <h2>Accedi con il tuo account <span class="grad-text">Epic Games</span></h2>
+    <p class="muted">Per sicurezza Epic lascia il login solo alle sue pagine ufficiali e non espone la libreria personale a siti esterni. SHOWDOWN non chiede né conserva password.</p>
+    <ol class="login-steps">
+      <li><b>Apri il login ufficiale Epic</b><span>epicgames.com/id — accedi come fai sempre nel Launcher.</span></li>
+      <li><b>Dimmi il tuo nome Epic</b><span>Lo userò per personalizzare la tua SHOWDOWN (avatar e saluto).</span></li>
+      <li><b>Importa i manifesti</b><span>Trascina i file .item dal Launcher: leggo i nomi reali dei giochi posseduti.</span></li>
+    </ol>
+    <label class="fld">Nome visualizzato Epic<input id="epicNameModal" class="input" placeholder="es. ShadowFox_IT"></label>
+    <div class="row gap"><a class="btn epic grow" href="https://www.epicgames.com/id/login?redirectUrl=https%3A%2F%2Fstore.epicgames.com%2Fit" target="_blank" rel="noopener"><span class="epic-e">E</span> Vai al login ufficiale Epic ↗</a></div>
+    <button class="btn primary block" id="btnMarkConnected2">Ho effettuato l’accesso — collega SHOWDOWN ✓</button>
+    <p class="muted small center">Puoi anche saltare tutto: i metodi 2 e 3 nella pagina Importa funzionano senza account collegato.</p>
+  </div>
+</div>
+
+<!-- DETAIL MODAL -->
+<div class="modal-wrap" id="detailModal" hidden>
+  <div class="modal-backdrop" data-close-detail></div>
+  <div class="modal detail" role="dialog" aria-label="Scheda gioco">
+    <button class="modal-x" data-close-detail aria-label="Chiudi">✕</button>
+    <div id="detailContent"></div>
+  </div>
+</div>
+
+<div class="lightbox" id="lightbox" hidden><button class="modal-x" id="lightboxX" aria-label="Chiudi immagine">✕</button><img id="lightboxImg" alt="Screenshot ingrandito"></div>
+<div id="toasts" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

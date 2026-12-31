@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="SHOWDOWN — logo cyberpunk gaming">
+  <title>SHOWDOWN</title>
+  <defs>
+    <linearGradient id="main" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7df3ff"/>
+      <stop offset="34%" stop-color="#22d3ee"/>
+      <stop offset="62%" stop-color="#8b5cf6"/>
+      <stop offset="100%" stop-color="#ec4899"/>
+    </linearGradient>
+    <linearGradient id="chrome" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity=".85"/>
+      <stop offset="45%" stop-color="#cbd5e1" stop-opacity=".25"/>
+      <stop offset="100%" stop-color="#0f172a" stop-opacity=".35"/>
+    </linearGradient>
+    <linearGradient id="wing" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0"/>
+      <stop offset="55%" stop-color="#22d3ee" stop-opacity=".85"/>
+      <stop offset="100%" stop-color="#8b5cf6"/>
+    </linearGradient>
+    <linearGradient id="wingR" x1="100%" y1="0%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#ec4899" stop-opacity="0"/>
+      <stop offset="55%" stop-color="#ec4899" stop-opacity=".85"/>
+      <stop offset="100%" stop-color="#8b5cf6"/>
+    </linearGradient>
+    <radialGradient id="core" cx="50%" cy="40%" r="72%">
+      <stop offset="0%" stop-color="#8b5cf6" stop-opacity=".34"/>
+      <stop offset="48%" stop-color="#22d3ee" stop-opacity=".12"/>
+      <stop offset="100%" stop-color="#05060a" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="hexclip">
+      <polygon points="256,52 432,154 432,358 256,460 80,358 80,154"/>
+    </clipPath>
+    <pattern id="dots" width="26" height="26" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="2" fill="#ffffff" opacity=".07"/>
+    </pattern>
+    <filter id="blur18" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="18"/></filter>
+    <filter id="blur6" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="6"/></filter>
+  </defs>
+
+  <!-- ali laterali (velocità) -->
+  <polygon points="78,206 8,244 78,282" fill="url(#main)" opacity=".9"/>
+  <polygon points="434,206 504,244 434,282" fill="url(#main)" opacity=".9"/>
+  <polygon points="84,300 34,330 84,352" fill="url(#wing)" opacity=".55"/>
+  <polygon points="428,300 478,330 428,352" fill="url(#wingR)" opacity=".55"/>
+
+  <!-- alone centrale -->
+  <ellipse cx="256" cy="256" rx="190" ry="185" fill="url(#core)"/>
+
+  <!-- esagono esterno -->
+  <polygon points="256,36 446,146 446,366 256,476 66,366 66,146"
+           fill="#0a0c14" fill-opacity=".72" stroke="url(#main)" stroke-width="15" stroke-linejoin="round"/>
+  <g clip-path="url(#hexclip)">
+    <rect x="80" y="52" width="352" height="408" fill="url(#dots)"/>
+    <ellipse cx="256" cy="240" rx="230" ry="200" fill="#8b5cf6" opacity=".16" filter="url(#blur18)"/>
+    <ellipse cx="150" cy="150" rx="150" ry="110" fill="#22d3ee" opacity=".14" filter="url(#blur18)"/>
+    <ellipse cx="370" cy="380" rx="150" ry="110" fill="#ec4899" opacity=".15" filter="url(#blur18)"/>
+  </g>
+  <!-- esagono interno -->
+  <polygon points="256,64 424,161 424,351 256,448 88,351 88,161"
+           fill="none" stroke="#ffffff" stroke-opacity=".18" stroke-width="3" stroke-linejoin="round"/>
+
+  <!-- traccia circuito dal vertice superiore -->
+  <path d="M256 36 V70" stroke="#22d3ee" stroke-opacity=".7" stroke-width="4" fill="none"/>
+
+  <!-- S angolare: alone + corpo + cromatura -->
+  <path d="M348 166 H184 L212 238 H332 L308 344 H168"
+        fill="none" stroke="#8b5cf6" stroke-width="52" stroke-linejoin="miter" stroke-linecap="square"
+        opacity=".5" filter="url(#blur6)"/>
+  <path d="M348 166 H184 L212 238 H332 L308 344 H168"
+        fill="none" stroke="url(#main)" stroke-width="44" stroke-linejoin="miter" stroke-linecap="square"/>
+  <path d="M348 166 H184 L212 238 H332 L308 344 H168"
+        fill="none" stroke="url(#chrome)" stroke-width="44" stroke-linejoin="miter" stroke-linecap="square"/>
+  <!-- riflesso lama -->
+  <path d="M348 156 H196 L220 228 H324"
+        fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width="7" stroke-linejoin="miter" stroke-linecap="square"/>
+  <path d="M220 252 H322 L304 314 H196"
+        fill="none" stroke="#ffffff" stroke-opacity=".26" stroke-width="6" stroke-linejoin="miter" stroke-linecap="square"/>
+
+  <!-- punte energetiche -->
+  <polygon points="184,166 148,130 178,194" fill="#22d3ee"/>
+  <polygon points="308,344 350,380 316,314" fill="#ec4899"/>
+
+  <!-- barra inferiore -->
+  <rect x="196" y="392" width="120" height="10" rx="5" fill="url(#main)"/>
+  <rect x="222" y="410" width="68" height="7" rx="3.5" fill="#ffffff" opacity=".35"/>
+
+  <!-- nodi ai vertici -->
+  <circle cx="256" cy="36" r="10" fill="#05060a" stroke="#22d3ee" stroke-width="6"/>
+  <circle cx="446" cy="146" r="9" fill="#05060a" stroke="#8b5cf6" stroke-width="6"/>
+  <circle cx="446" cy="366" r="9" fill="#05060a" stroke="#ec4899" stroke-width="6"/>
+  <circle cx="256" cy="476" r="10" fill="#05060a" stroke="#ec4899" stroke-width="6"/>
+  <circle cx="66" cy="366" r="9" fill="#05060a" stroke="#8b5cf6" stroke-width="6"/>
+  <circle cx="66" cy="146" r="9" fill="#05060a" stroke="#22d3ee" stroke-width="6"/>
+</svg>
