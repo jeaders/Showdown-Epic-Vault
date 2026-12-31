@@ -111,13 +111,18 @@
           <button class="chip warn" data-filter="compromise">Con compromessi</button>
           <button class="chip bad" data-filter="blocked">Non compatibili</button>
           <button class="chip" data-filter="fav">★ Preferiti</button>
+          <button class="chip warn" data-filter="stale">⟳ Da ricontrollare</button>
         </div>
-        <select id="libSort" class="select">
-          <option value="added">Ordine di importazione</option>
-          <option value="name">Nome A–Z</option>
-          <option value="size">Dimensioni (più grandi)</option>
-          <option value="ease">Più facili da far girare</option>
-        </select>
+        <div class="row gap">
+          <select id="libSort" class="select">
+            <option value="added">Ordine di importazione</option>
+            <option value="name">Nome A–Z</option>
+            <option value="size">Dimensioni (più grandi)</option>
+            <option value="ease">Più facili da far girare</option>
+          </select>
+          <button class="btn ghost sm" id="btnExportCsv" title="Scarica la libreria corrente come CSV (Excel)">⬇ CSV</button>
+          <button class="btn ghost sm" id="btnExportPdf" title="Stampa o salva la libreria corrente in PDF">Esporta PDF</button>
+        </div>
       </div>
       <p class="result-line" id="libResultLine"></p>
       <div class="grid cards" id="libraryGrid"></div>
@@ -164,11 +169,16 @@
           <label class="fld">Spazio libero sul disco SSD/HDD (GB)<input type="number" id="ovStorage" class="input" min="0" step="10" placeholder="es. 250"></label>
           <div class="row gap"><button class="btn primary" id="btnApplyOv">Applica e ricalcola i giochi</button><button class="btn ghost" id="btnResetOv">Usa solo rilevamento</button></div>
           <p class="muted small" id="ovStatus"></p>
+          <h4 class="mini-h">Configurazioni salvate</h4>
+          <p class="muted small">Salva la configurazione attuale con un nome (PC casa, portatile…) per ritrovarla e confrontare i giochi tra i tuoi PC nella sezione accanto.</p>
+          <div class="row gap"><input id="pfName" class="input" style="flex:1;min-width:170px" placeholder="Nome configurazione (es. PC casa)"><button class="btn primary sm" id="btnSaveProfile">Salva attuale</button></div>
         </div>
 
         <div class="panel">
           <h3>Compatibilità in sintesi</h3>
           <div class="compat-summary" id="compatSummary"></div>
+          <h4 class="mini-h">Confronto tra le tue configurazioni</h4>
+          <div class="compat-summary" id="pcCompare"></div>
           <h4 class="mini-h">I più pesanti della tua libreria</h4><div id="pcHeaviest"></div>
           <h4 class="mini-h">I più leggeri — girano ovunque</h4><div id="pcLightest"></div>
         </div>
@@ -229,6 +239,7 @@
       <span><b>SHOWDOWN</b> — progetto fan-made, non affiliato a Epic Games. Requisiti: schede minime/consigliate pubbliche dei publisher. Trailer e screenshot: feed pubblici Steam/Epic del rispettivo publisher.</span>
       <span>“Giocabile / non compatibile” è una stima tecnica basata sulle tue spec: driver aggiornati e SSD migliorano sempre l’esperienza.</span>
       <span>© 2026 Alex Mirici — Web Developer · Licenza MIT</span>
+      <span><a href="presentazione.html" style="color:var(--cyan);font-weight:700">Pagina di presentazione del progetto ↗</a></span>
     </footer>
   </main>
 </div>
@@ -243,6 +254,7 @@
 </div>
 
 <div class="lightbox" id="lightbox" hidden><button class="modal-x" id="lightboxX" aria-label="Chiudi immagine">✕</button><img id="lightboxImg" alt="Screenshot ingrandito"></div>
+<div id="printArea" aria-hidden="true"></div>
 <div id="toasts" aria-live="polite"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>

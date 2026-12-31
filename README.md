@@ -39,12 +39,15 @@
 - **Catalogo di 38 titoli Epic** con filtri per genere, ricerca (anche con `Ctrl+K` o `/`), preferiti e ordinamento (anche “più facili da far girare”).
 - **Indicatore spazio su ogni card**: “✓ Ci entra nei X GB liberi” / “✕ Supera i X GB liberi” in base allo spazio dichiarato nella scheda PC.
 - **Libreria demo** caricata al primo avvio per vedere subito come funziona; si svuota con un clic per importare la tua vera collezione.
+- **Promemoria update**: filtro “Da ricontrollare” (giochi mai controllati o con controllo più vecchio di 30 giorni) e pulsante “Segna ricontrollato oggi” nella scheda di ogni gioco, con data dell’ultimo controllo sempre visibile.
+- **Export della libreria**: download **CSV** (compatibile Excel, con BOM UTF-8) e **PDF** tramite stampa della vista corrente — titolo, anno, genere, GB, verdetto, FPS stimati e ultimo controllo.
 - L’ultima sezione visitata viene ricordata al riavvio, come in un launcher vero.
 
 ### Compatibilità PC automatica
 - **Rilevamento nel browser**: GPU (WebGL) classificata su un database da 60+ modelli con punteggio di potenza, core CPU, RAM, schermo, sistema operativo e spazio stimato.
 - **Precisione manuale assistita**: i browser nascondono il modello esatto di CPU e la RAM oltre 8 GB — selettori guidati per GPU, CPU, RAM (slider) e disco; i verdetti si ricalcolano all’istante.
 - **Verdetto per gioco** in quattro livelli — `Ottimale`, `Giocabile`, `Con compromessi`, `Non compatibile` — con confronto voce per voce (CPU, GPU, RAM, VRAM, OS, spazio) tra minimi, consigliati e **il tuo PC**, più stima FPS.
+- **Più configurazioni a confronto**: salva le spec con un nome (“PC casa”, “Portatile”…); la sezione PC mostra per ogni configurazione quanti giochi della libreria sono ottimali, giocabili o bloccati, e le applichi con un clic. Sono inclusi due esempi pronti per provare il confronto.
 - **Sezione “Il mio PC”** con gauge animate, riepilogo compatibilità e classifiche dei giochi più pesanti/leggeri della tua libreria.
 
 ### Prima di installare: trailer e screenshot
@@ -90,6 +93,8 @@ Richiede solo Python 3 (libreria standard, nessuna installazione).
 
 **Alternativa rapida:** apri `index.html` nel browser. Funziona tutto (libreria, requisiti, embed YouTube, import da file); mancano solo il ponte feed Steam multi-trailer e la scansione automatica del disco, che richiedono `server.py`.
 
+**Pagina di presentazione:** apri `presentazione.html` nel browser per una panoramica del progetto con banner, funzionalità e screenshot (si apre anche dal link nel footer del launcher).
+
 Requisiti: un browser moderno (Chrome/Edge/Firefox/Safari). Per trailer e copertine serve connessione internet.
 
 ---
@@ -98,6 +103,7 @@ Requisiti: un browser moderno (Chrome/Edge/Firefox/Safari). Per trailer e copert
 
 ```
 index.html                  # interfaccia: sidebar, viste, modali, import
+presentazione.html          # pagina di presentazione del progetto (standalone)
 assets/css/style.css        # tema cyberpunk, animazioni, responsive
 assets/js/data.js           # catalogo 38 giochi + requisiti + database GPU + trailer YouTube
 assets/js/app.js            # rilevamento PC, compatibilità, import Epic, media
@@ -113,12 +119,6 @@ LICENSE                     # licenza MIT
 
 HTML5 · CSS3 (glassmorphism, aurora animate, particelle canvas, responsive) · JavaScript vanilla (nessun framework, nessuna build) · Python 3 standard library (`server.py`) · Font Orbitron/Inter · Player HLS (hls.js via CDN, con fallback nativo Safari) · Feed pubblici Steam & oEmbed YouTube per la verifica dei trailer.
 
-## Roadmap possibile
-
-- Sito di presentazione separato, una volta chiuso il launcher locale.
-- Promemoria update giochi, confronto con più configurazioni salvate (“PC di casa / portatile”), esportazione della libreria in PDF/CSV.
-
----
 
 ## Copyright e licenza
 
