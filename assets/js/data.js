@@ -231,6 +231,21 @@ window.SHOWDOWN_CATALOG = [
  min:{cpu:"Intel Core i3-2100 / FX-4300",gpu:"GTX 460 / HD 6870",ram:4,vram:1,cs:22,gs:14},
  rec:{cpu:"Intel Core i5-750 / Ryzen 3 1200",gpu:"GTX 960 / R9 280",ram:8,vram:2,cs:32,gs:28}}
 ];
+/* Trailer ufficiali YouTube (embed): ID verificati uno a uno — il titolo del video
+   corrisponde al trailer/teaser ufficiale del publisher per tutti e 38 i titoli.
+   Servono quando il feed Steam non è raggiungibile (es. sito statico online). */
+window.SHOWDOWN_YT = {
+fortnite:"pPCOSEjlSkg",gta5:"hvoD7ehZPcM",rdr2:"F63h3v9QV7w",cyberpunk:"qIcTM8WXFjk",
+witcher3:"OlmuIckOX0c",alanwake2:"dlQ3FeNu5Yw",eldenring:"E3Huy2cdih0",bg3:"1T22wNvoNiU",
+hogwarts:"BtyBjOW8sGY",spiderman:"mrT5q5xXb7Y",godofwar:"K0u_kAWLJOA",hzd:"u4-FCsiF5x4",
+acodyssey:"6F8L3d_OIE0",dyinglight2:"3pAlPFWrhXk",deadspace:"8sjN_DFoa8c",control:"pFGgEoIVi7A",
+borderlands3:"gjLQ2Uj4OPw",metroexodus:"fbbqlvuovQ0",hitman3:"1a2SBO_q66o",taleRequiem:"NAuzkT5A4xM",
+atomicheart:"bdCqKajLhIM",returnal:"Jv4BjWoB-NA",stray:"kJawWyRUOBM",deathstranding:"QlLEmu8c-Vk",
+daysgone:"FKtaOY9lMvM",civ6:"5KdE0p2joJw",shadowtomb:"XYtyeqVQnRI",riseoftomb:"qiYiddjc6cU",
+r6siege:"6wlvYh0h63k",jediorder:"0GLbwkfhYZk",jedisurvivor:"VRaobDJjiec",ittakestwo:"ohClxMmNLQQ",
+fc24:"XhP3Xh4LMA8",anno1800:"7ZwaZMuc1TQ",ghostrunner:"SS6YC7L3L-k",outerworlds:"zNmjNA6dtEA",
+deadisland2:"u6Qypoo0a8w",rocketleague:"SgSX3gOrj60"
+};
 /* Tier di potenza GPU (score 0-100) per il rilevamento automatico */
 window.SHOWDOWN_GPU_DB = [
 {name:"RTX 4090",score:100,keys:["geforce rtx 4090","rtx 4090"]},

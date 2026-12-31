@@ -8,6 +8,8 @@ var norm=function(s){return String(s||"").toLowerCase().normalize("NFD").replace
 var CATALOG=window.SHOWDOWN_CATALOG||[];
 var GPU_DB=window.SHOWDOWN_GPU_DB||[];
 var CPU_PRESETS=window.SHOWDOWN_CPU_PRESETS||[];
+var YT_MAP=window.SHOWDOWN_YT||{};
+CATALOG.forEach(function(g){ if(YT_MAP[g.id]) g.yt=YT_MAP[g.id]; });
 var LS={lib:"showdown_lib_v1",custom:"showdown_custom_v1",fav:"showdown_fav_v1",pc:"showdown_pc_auto_v1",ov:"showdown_pc_ov_v1",epic:"showdown_epic_v1",demo:"showdown_demo_seen_v1"};
 function lsGet(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
@@ -385,7 +387,7 @@ function detailHTML(g,ev){
       '<div class="d-facts"><div class="fact"><span>ANNO</span><b>'+(g.year||"—")+'</b></div><div class="fact"><span>DIMENSIONI</span><b>'+(g.size||"?")+' GB</b></div><div class="fact"><span>GENERE</span><b>'+esc((g.genres||[]).join(", ")||"—")+'</b></div><div class="fact"><span>IL TUO VERDETTO</span><b>'+esc(ev.short)+'</b></div><div class="fact"><span>FPS STIMATI</span><b>'+esc(ev.fpsText)+'</b></div></div></div>'+
     '<div class="d-panel" data-panel="video"><div class="video-box" id="dVideoBox"><div class="media-loading">Cerco trailer e screenshot…</div></div>'+
       '<h4 class="mini-h">Screenshot &amp; immagini di gameplay</h4><div class="shots" id="dShots"><div class="media-loading">Caricamento galleria…</div></div>'+
-      '<p class="muted small" style="margin-top:14px">Media ufficiali del publisher (feed Steam). Per vedere i trailer inline avvia il sito con <code style="color:var(--cyan)">python3 server.py</code>: il mini-server locale fa da ponte col feed. Puoi sempre aprire la pagina Epic del gioco dal pulsante qui sotto.</p>'+
+      '<p class="muted small" style="margin-top:14px">Trailer ufficiali del publisher: dal feed Steam quando il sito gira in locale con <code style="color:var(--cyan)">python3 server.py</code>, altrimenti embed YouTube ufficiale (funziona anche online). Screenshot dai feed pubblici del publisher.</p>'+
       '<div class="row gap" style="margin-top:10px"><a class="btn ghost sm" target="_blank" rel="noopener" href="https://store.epicgames.com/it/browse?q='+encodeURIComponent(g.title)+'">Apri su Epic Games Store ↗</a></div></div>'+
     '<div class="d-panel" data-panel="reqs"><div class="verdict-banner vb-'+ev.status+'"><b>'+esc(vb.t)+'</b>'+esc(vb.b)+'</div>'+
       '<table class="req-table"><thead><tr><th>COMPONENTE</th><th>MINIMI</th><th>CONSIGLIATI</th><th>IL TUO PC</th></tr></thead><tbody>'+rows+osRow+sizeRow+'</tbody></table>'+
@@ -478,10 +480,15 @@ function renderMedia(g,data){
       box.insertAdjacentHTML("afterend",'<div class="preset-row" style="margin-top:12px">'+data.movies.slice(0,4).map(function(mm,i){return '<button data-movie="'+i+'">Trailer '+(i+1)+'</button>'}).join("")+'</div>');
     }
     box._movies=data.movies;
+  }else if(g.yt){
+    /* Embed del trailer ufficiale YouTube: funziona anche su hosting statico (Netlify/Vercel) */
+    box.innerHTML='<iframe src="https://www.youtube-nocookie.com/embed/'+esc(g.yt)+'?rel=0" title="Trailer ufficiale di '+esc(g.title)+' su YouTube" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+    box.insertAdjacentHTML("afterend",'<div class="row gap" style="margin-top:12px"><a class="btn ghost sm" target="_blank" rel="noopener" href="https://www.youtube.com/watch?v='+esc(g.yt)+'">Apri il trailer su YouTube ↗</a><a class="btn ghost sm" target="_blank" rel="noopener" href="https://store.epicgames.com/it/browse?q='+encodeURIComponent(g.title)+'">Pagina Epic del gioco ↗</a></div>');
   }else{
+    /* Giochi personalizzati/importati: link diretto alla ricerca del trailer ufficiale */
     var pu=heroUrl(g);
     box.innerHTML='<div style="position:relative;height:100%">'+(pu?'<img src="'+pu+'" alt="" style="width:100%;height:100%;object-fit:cover" onerror="this.remove()">':"")+
-      '<div style="position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(0deg,rgba(4,5,9,.82),rgba(4,5,9,.25));text-align:center;padding:20px"><div><p style="font-family:Orbitron;font-weight:800;font-size:1.1rem;margin-bottom:8px">TRAILER UFFICIALE</p><p class="muted small" style="max-width:460px;margin:0 auto 14px">Il feed video non è disponibile per questo titolo in questo momento. Apri la pagina Epic: trailer, screenshot e requisiti ufficiali sono lì.</p><a class="btn primary sm" target="_blank" rel="noopener" href="https://store.epicgames.com/it/browse?q='+encodeURIComponent(g.title)+'">▶ Guarda su Epic Games Store ↗</a></div></div></div>';
+      '<div style="position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(0deg,rgba(4,5,9,.82),rgba(4,5,9,.25));text-align:center;padding:20px"><div><p style="font-family:Orbitron;font-weight:800;font-size:1.1rem;margin-bottom:8px">TRAILER UFFICIALE</p><p class="muted small" style="max-width:460px;margin:0 auto 14px">Per questo titolo personalizzato non abbiamo un trailer collegato: cerca il trailer ufficiale su YouTube o apri la pagina Epic.</p><div class="row gap center"><a class="btn primary sm" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query='+encodeURIComponent(g.title+" official trailer")+'">▶ Trailer su YouTube ↗</a><a class="btn ghost sm" target="_blank" rel="noopener" href="https://store.epicgames.com/it/browse?q='+encodeURIComponent(g.title)+'">Pagina Epic ↗</a></div></div></div>';
   }
   shotsEl.innerHTML=(data.shots&&data.shots.length)?data.shots.map(function(s){
     return '<div class="shot" data-shot="'+esc(s.full)+'"><img loading="lazy" alt="Screenshot di '+esc(g.title)+'" src="'+esc(s.thumb||s.full)+'" onerror="this.parentNode.remove()"></div>';

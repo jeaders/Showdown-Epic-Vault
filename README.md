@@ -28,7 +28,7 @@ python3 server.py          # oppure: python3 server.py 8765
 # apri http://127.0.0.1:8765/
 ```
 
-`server.py` usa solo la libreria standard Python: serve il sito e fa da ponte verso il feed pubblico Steam (`/api/steam`), così i trailer HLS si vedono inline. Aprendo `index.html` come file funziona comunque tutto, tranne i trailer inline (screenshot e link alla pagina Epic restano disponibili).
+`server.py` usa solo la libreria standard Python: serve il sito e fa da ponte verso il feed pubblico Steam (`/api/steam`), così in locale si vedono inline più trailer HLS dal feed. Quando il feed non è raggiungibile (sito statico online), la scheda mostra automaticamente l’**embed YouTube ufficiale** del gioco — ID verificati uno a uno per tutti i 38 titoli del catalogo, più link diretto a YouTube/Epic per i giochi personalizzati.
 
 ## Mettere online — Netlify (consigliato, ~5 minuti)
 
@@ -51,7 +51,7 @@ python3 server.py          # oppure: python3 server.py 8765
 ### Alternativa: Vercel
 È altrettanto semplice: vercel.com → *Add New → Project* → importa la repo GitHub → framework preset *Other* → *Deploy*. Per questo progetto statico non offre vantaggi rispetto a Netlify, quindi resta la seconda scelta.
 
-> Nota online: su Netlify/Vercel non c’è `server.py`, quindi `/api/steam` non esiste e i trailer inline non si caricano: restano screenshot, copertine e pulsante alla pagina Epic del gioco. La libreria e i verdetti PC funzionano identici.
+> Nota online: su Netlify/Vercel non c’è `server.py`, quindi il feed Steam multi-trailer non è disponibile — ma i trailer ufficiali si vedono comunque inline tramite embed YouTube (uno per ciascuno dei 38 titoli del catalogo, ID verificato), oltre a screenshot, copertine e link a YouTube/Epic. In locale con `server.py` vedi anche gli altri trailer HLS dal feed Steam. Libreria e verdetti PC funzionano identici ovunque.
 
 ## Struttura
 
