@@ -210,8 +210,8 @@
     <!-- =============== FREE-TO-PLAY =============== -->
     <section class="view" id="view-f2p">
       <div class="page-head">
-        <div><p class="kicker">GIOCHI GRATUISCI · EPIC + STEAM</p><h1>Gioca <span class="grad-text">senza pagare</span></h1>
-        <p class="muted">Una selezione di titoli gratuiti o free-to-play, con requisiti, trailer/screenshot e confronto con le tue specifiche. Aggiungili alla libreria e verifica subito se ci stanno.</p></div>
+        <div><p class="kicker">GIOCHI GRATUITI · EPIC + STEAM</p><h1>Gioca <span class="grad-text">senza pagare</span></h1>
+        <p class="muted">Offerte a tempo limitato e giochi free-to-play da Epic e Steam, tutti in un unico posto. Filtra per store, stato o compatibilità col tuo PC e aggiungili subito alla libreria.</p></div>
       </div>
       <div class="stats">
         <article class="stat c-green"><span class="stat-ic">🆓</span><div><b id="f2pTotal">0</b><p>Titoli free-to-play</p></div></article>
@@ -219,18 +219,37 @@
         <article class="stat c-lime"><span class="stat-ic">▶</span><div><b id="f2pPlay">0</b><p>Ottimali o giocabili</p></div></article>
         <article class="stat c-violet"><span class="stat-ic">⭱</span><div><b id="f2pSize">0 GB</b><p>Spazio totale stimato</p></div></article>
       </div>
-      <div class="panel" id="liveFreePanel" style="margin-bottom:18px">
+      <div class="panel" id="liveLimitedPanel" style="margin-bottom:18px">
         <div class="row gap" style="align-items:center;flex-wrap:wrap">
-          <h3 style="margin:0">🆓 Gratis ora — dal vivo</h3>
+          <h3 style="margin:0">⏳ Gratis a tempo limitato — riscatta prima che scada</h3>
           <button class="btn primary sm" id="btnRefreshLiveFree">🔄 Aggiorna gratis</button>
-          <label class="check" style="margin:0"><input type="checkbox" id="chkLiveDemos"> Includi le demo gratuite</label>
           <span class="muted small" id="liveFreeUpdated">Si carica aprendo questa sezione (serve <code>python server.py</code> attivo).</span>
         </div>
-        <h4 class="mini-h">Gratis su Epic — riscatta prima che scada</h4>
-        <div class="grid cards" id="liveEpicGrid"></div>
-        <h4 class="mini-h">Gratis su Steam — nuovi rilasci e titoli in tendenza</h4>
-        <p class="muted small">Le demo sono nascoste: spunta “Includi le demo” per vederle. Steam non dice quando un gioco è diventato gratis, mostra i gratuiti disponibili con data di uscita.</p>
-        <div class="grid cards" id="liveSteamGrid"></div>
+        <div class="grid cards" id="liveLimitedGrid" style="margin-top:12px"></div>
+      </div>
+      <div class="panel" id="liveFreePanel" style="margin-bottom:18px">
+        <div class="row gap" style="align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px">
+          <h3 style="margin:0">🎮 Free-to-play — Epic + Steam</h3>
+          <label class="check" style="margin:0"><input type="checkbox" id="chkLiveDemos"> Includi le demo gratuite</label>
+        </div>
+        <div class="toolbar" style="margin-bottom:12px">
+          <div class="chips" id="f2pFilters">
+            <button class="chip active" data-f2p-store="all">Tutti gli store</button>
+            <button class="chip" data-f2p-store="Epic">Epic</button>
+            <button class="chip" data-f2p-store="Steam">Steam</button>
+            <button class="chip active" data-f2p-status="all">Tutti</button>
+            <button class="chip" data-f2p-status="free-now">Gratis a tempo</button>
+            <button class="chip" data-f2p-status="inlib">In libreria</button>
+            <button class="chip" data-f2p-status="notlib">Non in libreria</button>
+          </div>
+          <select id="f2pSort" class="select">
+            <option value="default">Consigliati</option>
+            <option value="recent">Ultime uscite</option>
+            <option value="name">Nome A–Z</option>
+          </select>
+        </div>
+        <p class="muted small" id="liveUnifiedLine"></p>
+        <div class="grid cards" id="liveUnifiedGrid"></div>
       </div>
       <p class="result-line" id="f2pResultLine"></p>
       <div class="grid cards" id="f2pGrid"></div>

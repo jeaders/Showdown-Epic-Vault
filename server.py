@@ -620,8 +620,13 @@ def scan_steam_library(resolve_names=True):
     return apps, checked, [], meta
 
 STEAM_FREETOP_URL = "https://store.steampowered.com/freetop/?l=english&cc=US"
+STEAM_FREE_SPECIALS_URL = ("https://store.steampowered.com/search/results/?query&maxprice=free"
+                           "&specials=1&category1=998&infinite=1&count=25&cc=US&l=english")
+STEAM_F2P_TOP_URL = ("https://store.steampowered.com/search/results/?query&maxprice=free"
+                     "&category1=998&filter=topsellers&infinite=1&count=50&cc=US&l=english")
 EPIC_PROMOTIONS_URL = ("https://store-site-backend-static.ak.epicgames.com/"
                        "freeGamesPromotions?locale=en-US&country=US&allowCountries=US")
+EPIC_GRAPHQL_URL = "https://store.epicgames.com/graphql"
 FREE_TTL = 20 * 60
 _free_cache = {"at": 0, "data": None}
 
@@ -758,24 +763,186 @@ def _steam_release_ts(value):
             continue
     return None
 
+def parse_steam_search_free(results_html, note="Free-to-play Steam", status="f2p", limit=50):
+    """Estrae giochi gratuiti veri (category1=998, niente demo) dal JSON HTML
+    di store.steampowered.com/search/results/?infinite=1."""
+    rows, seen = [], set()
+    for m in re.finditer(r'data-ds-appid="(\d+)"', results_html or ""):
+        appid = m.group(1)
+        if appid in seen:
+            continue
+        a = results_html.rfind("<a ", 0, m.start())
+        b = results_html.find("</a>", m.start())
+        blk = results_html[a:b] if a >= 0 else results_html[m.start():m.start() + 4000]
+        tm = re.search(r'<span class="title">(.*?)</span>', blk, re.S)
+        if not tm:
+            continue
+        title = html.unescape(re.sub(r"<[^>]+>", "", tm.group(1))).strip()
+        if len(title) < 2:
+            continue
+        im = re.search(r'<img[^>]+src="([^"]+)"', blk)
+        image = html.unescape(im.group(1)) if im else ""
+        if image:
+            image = image.replace("/capsule_sm_120.jpg", "/capsule_616x353.jpg")
+        rl = re.search(r'search_released[^>]*>\s*([^<]+?)\s*<', blk)
+        released = html.unescape(rl.group(1)).strip() if rl else ""
+        seen.add(appid)
+        rows.append({
+            "store": "Steam",
+            "title": title,
+            "appid": int(appid),
+            "url": "https://store.steampowered.com/app/" + appid + "/",
+            "image": image or None,
+            "released": released or None,
+            "demo": bool(re.search(r"\bDemo\b", title, re.I)),
+            "status": status,
+            "note": note,
+        })
+        if len(rows) >= limit:
+            break
+    return rows
+
+
+def parse_epic_f2p_payload(payload, limit=40):
+    """Estrae giochi base Free-to-Play (tag 1299, discountPrice == 0) dal
+    GraphQL pubblico dell'Epic Games Store."""
+    try:
+        els = (((payload.get("data") or {}).get("Catalog") or {}).get("searchStore") or {}).get("elements") or []
+    except Exception:
+        return []
+    out, seen = [], set()
+    for e in els:
+        if not isinstance(e, dict):
+            continue
+        price = ((e.get("price") or {}).get("totalPrice") or {})
+        if price.get("discountPrice") != 0:
+            continue
+        title = str(e.get("title") or "").strip()
+        if len(title) < 2:
+            continue
+        slug = e.get("productSlug")
+        if not slug:
+            mappings = ((e.get("catalogNs") or {}).get("mappings") or [])
+            if mappings and isinstance(mappings[0], dict):
+                slug = mappings[0].get("pageSlug")
+        if not slug:
+            slug = e.get("urlSlug")
+        key = str(slug or title).strip().lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        images = e.get("keyImages") or []
+        image = None
+        for want in ("OfferImageWide", "DieselStoreFrontWide", "OfferImageTall", "Thumbnail"):
+            image = next((i.get("url") for i in images
+                          if isinstance(i, dict) and i.get("type") == want), None)
+            if image:
+                break
+        eff = str(e.get("effectiveDate") or "")
+        released = eff[:10] if len(eff) >= 10 else None
+        out.append({
+            "store": "Epic",
+            "title": title,
+            "appid": None,
+            "slug": slug or None,
+            "url": ("https://store.epicgames.com/p/" + slug) if slug else "https://store.epicgames.com/free-games",
+            "image": image,
+            "released": released,
+            "demo": bool(re.search(r"\bDemo\b", title, re.I)),
+            "status": "f2p",
+            "codeRedemption": False,
+            "note": "Free-to-play Epic",
+        })
+        if len(out) >= limit:
+            break
+    return out
+
+
+def fetch_epic_f2p_games(timeout=10, limit=40):
+    q = {
+        "query": """query searchStoreQuery($count: Int) {
+          Catalog {
+            searchStore(category: "games/edition/base", tag: "1299", count: $count, sortBy: "effectiveDate", sortDir: "DESC", locale: "en-US", country: "US") {
+              elements {
+                title productSlug urlSlug effectiveDate
+                keyImages { type url }
+                catalogNs { mappings(pageType: "productHome") { pageSlug } }
+                price(country: "US") { totalPrice { originalPrice discountPrice } }
+              }
+            }
+          }
+        }""",
+        "variables": {"count": 80},
+    }
+    req = urllib.request.Request(
+        EPIC_GRAPHQL_URL,
+        data=json.dumps(q).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        raw = resp.read()
+    if raw[:2] == b"\x1f\x8b":
+        raw = gzip.decompress(raw)
+    return parse_epic_f2p_payload(json.loads(raw.decode("utf-8", "replace")), limit=limit)
+
+
 def get_free_games(force=False):
     """Feed gratuiti Steam + Epic per la striscia 'Gratis ora' nella sezione
-    Free-to-play, con cache locale di 20 minuti. Fonti indipendenti."""
+    Free-to-play, con cache locale di 20 minuti. Fonti indipendenti:
+      * Steam giveaways 100% off (maxprice=free&specials=1, category1=998)
+      * Steam top Free-to-Play (category1=998&filter=topsellers, niente demo)
+      * Steam Trending Free (freetop, include demo marcate demo=True)
+      * Epic freeGamesPromotions (gratis ora e in arrivo)."""
     now = time.time()
     if not force and _free_cache["data"] and now - _free_cache["at"] < FREE_TTL:
         return _free_cache["data"]
-    steam, steam_err = [], None
-    epic, epic_err = [], None
+    steam, steam_seen, steam_errs = [], set(), []
+    def _add_steam(items):
+        for it in items:
+            aid = str(it.get("appid") or "")
+            if not aid or aid in steam_seen:
+                continue
+            steam_seen.add(aid)
+            steam.append(it)
     try:
-        steam = parse_steam_free_page(_fetch_public(STEAM_FREETOP_URL))
-        # Ultime uscite prima: ordina per data di uscita decrescente (stabile per pari data)
-        steam.sort(key=lambda g: _steam_release_ts(g.get("released")) or 0, reverse=True)
+        j = json.loads(_fetch_public(STEAM_FREE_SPECIALS_URL))
+        _add_steam(parse_steam_search_free(j.get("results_html") or "",
+                                           note="Gratis a tempo (100% off)", status="free-now", limit=25))
     except Exception as e:
-        steam_err = str(e)
+        steam_errs.append("specials: " + str(e))
     try:
-        epic = parse_epic_free_payload(json.loads(_fetch_public(EPIC_PROMOTIONS_URL)))
+        j = json.loads(_fetch_public(STEAM_F2P_TOP_URL))
+        _add_steam(parse_steam_search_free(j.get("results_html") or "",
+                                           note="Free-to-play popolare", status="f2p", limit=50))
     except Exception as e:
-        epic_err = str(e)
+        steam_errs.append("top: " + str(e))
+    try:
+        tf = parse_steam_free_page(_fetch_public(STEAM_FREETOP_URL))
+        tf.sort(key=lambda g: _steam_release_ts(g.get("released")) or 0, reverse=True)
+        _add_steam(tf)
+    except Exception as e:
+        steam_errs.append("trending: " + str(e))
+    steam_err = "; ".join(steam_errs) if steam_errs and not steam else None
+    epic, epic_seen, epic_errs = [], set(), []
+    def _add_epic(items):
+        for it in items:
+            key = str(it.get("slug") or it.get("title") or "").strip().lower()
+            if not key or key in epic_seen:
+                continue
+            epic_seen.add(key)
+            epic.append(it)
+    try:
+        _add_epic(parse_epic_free_payload(json.loads(_fetch_public(EPIC_PROMOTIONS_URL))))
+    except Exception as e:
+        epic_errs.append("promos: " + str(e))
+    try:
+        _add_epic(fetch_epic_f2p_games(limit=40))
+    except Exception as e:
+        epic_errs.append("f2p: " + str(e))
+    epic_err = "; ".join(epic_errs) if epic_errs and not epic else None
     data = {
         "ok": bool(steam or epic),
         "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -1167,6 +1334,14 @@ if __name__ == "__main__":
                          f"Forse e' gia' in uso? Prova con un'altra: python3 server.py {port + 1}\n")
         raise SystemExit(1)
     print(f"SHOWDOWN in ascolto su http://127.0.0.1:{port}/app.html  (Ctrl+C per fermare)")
+    # Auto-aggiornamento in background dei giochi gratis Steam + Epic a ogni avvio
+    def _warmup_free():
+        try:
+            d = get_free_games(force=True)
+            sys.stderr.write(f"[showdown] feed gratis aggiornato: {d['epic']['count']} Epic, {d['steam']['count']} Steam\n")
+        except Exception as e:
+            sys.stderr.write(f"[showdown] feed gratis non disponibile all'avvio: {e}\n")
+    threading.Thread(target=_warmup_free, daemon=True).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
