@@ -1959,7 +1959,7 @@ async function fetchFreeGames(silent){
       });
       freeState.errors=[];
       freeState.fallback=true;
-      freeState.error="Feed online non raggiungibile: avvia <code>python server.py</code> per le novità Steam/Epic. Mostro i free-to-play del catalogo.";
+      freeState.error="Feed online non raggiungibile (server o feed): se il sito è aperto da file avvia <code>python server.py</code>, altrimenti riprova più tardi. Mostro i free-to-play del catalogo.";
     }
     freeState.loading=false;
     if(btn){btn.disabled=false;btn.innerHTML="🔄 Aggiorna gratis"}
