@@ -34,7 +34,6 @@
       <button class="nav-btn" data-view="library"><span class="ic">▦</span> La mia libreria <b id="navLibCount" class="pill">0</b></button>
       <button class="nav-btn" data-view="catalog"><span class="ic">✦</span> Catalogo</button>
       <button class="nav-btn" data-view="f2p"><span class="ic">🆓</span> Free-to-play <b id="navF2PCount" class="pill">0</b></button>
-      <button class="nav-btn" data-view="free"><span class="ic">✨</span> Nuove gratis <b id="navFreeCount" class="pill">0</b></button>
       <button class="nav-btn" data-view="pc"><span class="ic">⬢</span> Il mio PC <span id="navPcDot" class="live-dot" title="Spec rilevate"></span></button>
       <button class="nav-btn" data-view="import"><span class="ic">↓</span> Importa</button>
     </nav>
@@ -87,11 +86,6 @@
         <article class="stat c-violet"><span class="stat-ic">⭱</span><div><b id="statSize">0 GB</b><p>Spazio totale giochi</p></div></article>
       </div>
 
-      <div class="demo-banner" id="demoBanner">
-        <div><b>Stai guardando una libreria dimostrativa.</b><span> Importa i veri giochi del tuo account Epic in 30 secondi dai manifesti del Launcher — il conteggio e i verdetti “puoi giocarci?” si aggiorneranno subito.</span></div>
-        <div class="row gap"><button class="btn primary" data-goto="import">Importa la mia libreria Epic</button><button class="btn ghost" id="btnDismissDemo">Ho capito</button></div>
-      </div>
-
       <div class="panel" id="installTipsPanel">
         <p class="kicker">DOPO LA SCANSIONE</p><h2 style="margin:2px 0 6px">Da installare <em>prima</em></h2>
         <p class="muted small">I tuoi giochi ordinati per verdetto sul tuo PC reale: ottimali prima, poi quelli che ci stanno nel disco libero.</p>
@@ -107,9 +101,6 @@
 
       <div class="section-head"><div><p class="kicker">GRATIS E SENZA CREDITI</p><h2>Free-to-play <em>che vale la pena</em></h2></div><button class="link-btn" data-goto="f2p">Tutti i free-to-play →</button></div>
       <div class="grid cards" id="homeF2P"></div>
-
-      <div class="section-head"><div><p class="kicker">OCCASIONI GRATUITE</p><h2>Nuove <em>gratuite</em></h2></div><button class="link-btn" data-goto="free">Tutte le nuove gratis →</button></div>
-      <div class="grid cards" id="homeFree"></div>
     </section>
 
     <!-- =============== LIBRERIA =============== -->
@@ -128,6 +119,7 @@
           <button class="chip" data-filter="fav">★ Preferiti</button>
           <button class="chip warn" data-filter="stale">⟳ Da ricontrollare</button>
           <button class="chip ok" data-filter="installed">✓ Installati</button>
+          <button class="chip" data-filter="notinstalled">○ Non installati</button>
           <button class="chip" data-filter="fits">💾 Ci sta ora</button>
           <span class="chip-sep"></span>
           <button class="chip steam-chip" data-store="steam">♠ Steam</button>
@@ -226,49 +218,27 @@
         <article class="stat c-lime"><span class="stat-ic">▶</span><div><b id="f2pPlay">0</b><p>Ottimali o giocabili</p></div></article>
         <article class="stat c-violet"><span class="stat-ic">⭱</span><div><b id="f2pSize">0 GB</b><p>Spazio totale stimato</p></div></article>
       </div>
+      <div class="panel" id="liveFreePanel" style="margin-bottom:18px">
+        <div class="row gap" style="align-items:center;flex-wrap:wrap">
+          <h3 style="margin:0">🆓 Gratis ora — dal vivo</h3>
+          <button class="btn primary sm" id="btnRefreshLiveFree">🔄 Aggiorna gratis</button>
+          <label class="check" style="margin:0"><input type="checkbox" id="chkLiveDemos"> Includi le demo gratuite</label>
+          <span class="muted small" id="liveFreeUpdated">Si carica aprendo questa sezione (serve <code>python server.py</code> attivo).</span>
+        </div>
+        <h4 class="mini-h">Gratis su Epic — riscatta prima che scada</h4>
+        <div class="grid cards" id="liveEpicGrid"></div>
+        <h4 class="mini-h">Gratis su Steam — nuovi rilasci e titoli in tendenza</h4>
+        <p class="muted small">Le demo sono nascoste: spunta “Includi le demo” per vederle. Steam non dice quando un gioco è diventato gratis, mostra i gratuiti disponibili con data di uscita.</p>
+        <div class="grid cards" id="liveSteamGrid"></div>
+      </div>
       <p class="result-line" id="f2pResultLine"></p>
       <div class="grid cards" id="f2pGrid"></div>
-    </section>
-
-    <!-- =============== NUOVE GRATUITÀ =============== -->
-    <section class="view" id="view-free">
-      <div class="page-head">
-        <div><p class="kicker">OCCASIONI GRATUITE · EPIC + STEAM</p><h1>Gioca <span class="grad-text">senza spendere</span></h1>
-        <p class="muted">Un feed aggiornato dei titoli gratis: Steam mostra i gratuiti in tendenza e i nuovi rilasci, Epic le promozioni e i vault della settimana. Aggiungi i giochi che ti interessano alla libreria e verifica subito la compatibilità col tuo PC.</p></div>
-      </div>
-      <div class="toolbar">
-        <div class="row gap">
-          <button class="btn primary" id="btnRefreshFree">🔄 Aggiorna gratis</button>
-        </div>
-        <span class="muted small" id="freeUpdated">Feed non ancora caricato</span>
-      </div>
-      <div class="stats">
-        <article class="stat c-green"><span class="stat-ic">🆓</span><div><b id="freeTotal">0</b><p>Occasioni gratuite</p></div></article>
-        <article class="stat c-cyan"><span class="stat-ic">♠</span><div><b id="freeSteam">0</b><p>Steam</p></div></article>
-        <article class="stat c-lime"><span class="stat-ic">🎮</span><div><b id="freeEpic">0</b><p>Epic</p></div></article>
-        <article class="stat c-violet"><span class="stat-ic">★</span><div><b id="freeMine">0</b><p>Nella tua libreria</p></div></article>
-      </div>
-      <p class="result-line" id="freeResultLine"></p>
-      <section class="panel" style="margin-bottom:18px">
-        <h3>Gratis su Steam (feed trending / nuovi rilasci)</h3>
-        <p class="muted small">Titoli gratuiti in tendenza e nuovi rilasci gratuiti dallo store Steam. Ogni scheda conserva l’AppID per recuperare copertine e requisiti.</p>
-        <div class="grid cards" id="freeSteamGrid"></div>
-      </section>
-      <section class="panel">
-        <h3>Gratis su Epic (promo / vault della settimana)</h3>
-        <p class="muted small">Promozioni e vault Epic con date di inizio/fine. Per codici/vault usa “Riscatta su Epic”.</p>
-        <div class="grid cards" id="freeEpicGrid"></div>
-      </section>
-      <div class="panel">
-        <h3>Come funziona il feed</h3>
-        <p class="muted small">Steam non espone uno storico “diventato gratis”: il feed usa la pagina gratuita/trending del store e mostra i titoli gratuiti disponibili, inclusi le demo quando vengono proposte così. Epic invece pubblica promozioni e vault con date di inizio/fine; per i codici/vault serve il clic “Riscatta” sul link. I dati sono letti dal server locale e cachati per 20 minuti: nessuna tua credenziale viene inviata.</p>
-      </div>
     </section>
 
     <!-- =============== IMPORT =============== -->
     <section class="view" id="view-import">
       <div class="page-head"><div><p class="kicker">PORTA QUI TUTTI I TUOI GIOCHI EPIC O STEAM</p><h1>Importa la <span class="grad-text">tua libreria</span></h1>
-      <p class="muted">Epic non offre a siti terzi un’API per leggere la libreria personale: per questo SHOWDOWN importa i dati che hai già tu — i manifesti dei giochi <b>installati</b> sul PC, oppure l’elenco della tua <b>intera libreria</b> letto dalla pagina epicgames.com/library nel tuo browser (metodo sotto, senza app di terze parti). Per Steam usa i manifesti <code>appmanifest_*.acf</code> dei giochi installati.</p></div></div>
+      <p class="muted">Epic non offre a siti terzi un’API per leggere la libreria personale: per questo SHOWDOWN importa i dati che hai già tu — i manifesti dei giochi <b>installati</b> sul PC, oppure l’elenco della tua <b>intera libreria</b> letto dalla pagina epicgames.com/library nel tuo browser (metodo sotto, senza app di terze parti). Per Steam la scansione locale legge le cache del client loggato (manifesti + <code>localconfig.vdf</code> + locandine), quindi trova tutti i giochi posseduti, anche non installati.</p></div></div>
 
       <div class="import-steps">
         <article class="step-card s2">
@@ -304,19 +274,19 @@
         </article>
 
         <article class="step-card s4">
-          <div class="step-num">3</div><h3>Libreria Steam (giochi installati)</h3>
-          <p class="muted small">Steam non offre un’API della libreria personale, ma i manifesti <code>appmanifest_*.acf</code> dei giochi <b>installati</b> sono leggibili localmente. Lo scan legge anche <code>libraryfolders.vdf</code> e riconosce solo giochi con <code>StateFlags</code> “Fully Installed”.</p>
+          <div class="step-num">3</div><h3>Libreria Steam completa dal client loggato (anche non installati)</h3>
+          <p class="muted small">Come per Epic (cache del Launcher v2), con <code>server.py</code> attivo la scansione legge le <b>cache locali del client Steam già loggato</b> su questo PC: i manifesti <code>appmanifest_*.acf</code> (che dicono anche quali sono <b>installati</b>, <code>StateFlags</code> bit 4), la sezione <code>apps</code> di <code>userdata/&lt;account&gt;/config/localconfig.vdf</code> e le locandine in <code>appcache/librarycache/</code>. Risultato: <b>tutti i giochi posseduti dall’account loggato, anche quelli mai installati qui</b> — nessuna password e nessuna API Key. Se un gioco appena comprato non compare ancora, apri una volta la Libreria in Steam (lascia che il client scarichi la sua cache) e riprova.</p>
           <button class="btn primary block" id="btnSteamScan">🖥️ Scansiona libreria Steam</button>
           <div class="row gap" style="margin-top:8px;align-items:center">
             <button class="btn ghost" id="btnSyncSteam">🔄 Aggiorna libreria da Steam</button>
             <label class="btn ghost sm">📁 Scegli manifesti .acf<input type="file" id="inputSteamFiles" accept=".acf" multiple hidden></label>
           </div>
-          <p id="steamStatus" class="muted small">I giochi Steam non installati non compaiono: usa la ricerca/pulitura del catalogo per aggiungerli. Con <code>server.py</code> attivo la scansione automatica legge tutte le librerie Steam di Windows/macOS/Linux.</p>
+          <p id="steamStatus" class="muted small">Serve <code>python server.py</code> attivo e Steam installato con il tuo account loggato almeno una volta su questo PC (come per la cache Epic: se il client non ha mai scaricato la libreria, aprila una volta in Steam e riprova). I giochi marcati installati sono quelli con manifesto <code>Fully Installed</code>; gli altri sono posseduti ma non installati.</p>
         </article>
 
         <article class="step-card s5">
-          <div class="step-num">4</div><h3>Libreria Steam completa (tutti i giochi, anche non installati)</h3>
-          <p class="muted small">La scansione locale vede solo i giochi <b>installati</b>. Per l’intera libreria posseduta usa uno di questi due metodi, senza mai inviare password:</p>
+          <div class="step-num">4</div><h3>Alternativa se la scansione locale non basta</h3>
+          <p class="muted small">La scansione del passo 3 trova i giochi presenti nelle cache del client loggato su questo PC. Se ti manca qualcosa (es. Steam mai aperto qui), usa uno di questi due metodi, senza mai inviare password:</p>
           <div class="row gap" style="margin-top:8px">
             <button class="btn primary" id="btnCopySteamLibSnippet">📋 Copia lo script per la libreria Steam</button>
             <label class="btn ghost">📁 Carica steam-libreria.txt<input type="file" id="inputSteamLib" accept=".txt,.json" multiple hidden></label>
@@ -360,8 +330,8 @@
 
       <div class="panel-grid">
         <div class="panel"><h3>Hai già Legendary o Heroic?</h3><p class="muted small">Esporta la libreria e importa il JSON: con Legendary <code>legendary list-games</code>, da Heroic usa “Esporta libreria”. Sono supportati anche gli <code>installed.json</code>.</p></div>
-        <div class="panel"><h3>Gestione libreria demo</h3><p class="muted small">La libreria salvata resta nel browser (localStorage). Puoi ricaricare i 12 giochi dimostrativi o svuotare tutto per ripartire dalla tua vera collezione.</p>
-        <div class="row gap"><button class="btn ghost" id="btnLoadDemo">Carica libreria demo</button><button class="btn danger-ghost" id="btnClearLib">Svuota libreria</button><button class="btn ghost" id="btnBackupLib">💾 Esporta backup (.json)</button><label class="btn ghost">Ripristina backup<input type="file" id="inputRestore" accept=".json,application/json" hidden></label></div></div>
+        <div class="panel"><h3>Gestione libreria</h3><p class="muted small">La libreria salvata resta nel browser (localStorage): parte vuota e si riempie solo con i tuoi giochi importati o aggiunti dal catalogo.</p>
+        <div class="row gap"><button class="btn danger-ghost" id="btnClearLib">Svuota libreria</button><button class="btn ghost" id="btnBackupLib">💾 Esporta backup (.json)</button><label class="btn ghost">Ripristina backup<input type="file" id="inputRestore" accept=".json,application/json" hidden></label></div></div>
       </div>
     </section>
 
@@ -369,7 +339,6 @@
       <span><b>SHOWDOWN</b> — progetto fan-made, non affiliato a Epic Games o Steam. Requisiti: schede minime/consigliate pubbliche dei publisher. Trailer e screenshot: feed pubblici Steam/Epic/YouTube del rispettivo publisher.</span>
       <span>“Giocabile / non compatibile” è una stima tecnica basata sulle tue spec: driver aggiornati e SSD migliorano sempre l’esperienza.</span>
       <span>© 2026 Alex Mirici — Web Developer · Licenza MIT</span>
-      <span><a href="presentazione.html" style="color:var(--cyan);font-weight:700">Pagina di presentazione del progetto ↗</a></span>
     </footer>
   </main>
 </div>

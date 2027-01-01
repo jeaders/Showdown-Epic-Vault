@@ -194,6 +194,8 @@ input,select,textarea{font:inherit;color:var(--txt)}
 .verdict.v-blocked{background:linear-gradient(92deg,#fb7185,#e11d48);color:#2b020a}
 .verdict.v-unknown{background:rgba(10,12,20,.8);color:#fff;border:1px solid var(--line2)}
 .installed-badge{position:absolute;left:11px;bottom:11px;z-index:3;font-size:.66rem;font-weight:900;letter-spacing:.05em;padding:6px 10px;border-radius:99px;background:rgba(5,6,10,.78);color:#6ee7b7;border:1px solid rgba(52,211,153,.6);backdrop-filter:blur(4px)}
+.installed-badge.notinst{color:#fcd34d;border-color:rgba(251,191,36,.55)}
+.src-note{color:var(--muted,#9aa3b2);font-style:italic}
 .fav-btn{position:absolute;top:10px;right:10px;z-index:3;width:34px;height:34px;border-radius:50%;background:rgba(5,6,10,.55);border:1px solid rgba(255,255,255,.25);color:#fff;font-size:1rem;backdrop-filter:blur(4px);transition:.2s}
 .fav-btn:hover{transform:scale(1.15)} .fav-btn.on{color:var(--amber);border-color:var(--amber);box-shadow:0 0 14px rgba(251,191,36,.5)}
 .card-body{padding:13px 15px 15px}

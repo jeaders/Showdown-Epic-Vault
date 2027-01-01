@@ -3,8 +3,10 @@
 
 Serve il sito e fa da ponte CORS verso i feed pubblici Steam/Epic:
   GET /api/steam?appid=271590        -> appdetails Steam (trailer + screenshot)
-  GET /api/steam-scan                -> giochi Steam installati dai manifesti locali
-  GET /api/free-games                -> gratis Steam (trending free) + Epic (promo/vault)
+  GET /api/steam-scan                -> giochi Steam posseduti letti dalle cache locali del client
+                                      loggato (manifesti installati + localconfig/librarycache:
+                                      anche i non installati, come la cache del Launcher Epic v2)
+  GET /api/free-games                -> gratis Epic (promo/vault) + Steam (trending free) per Free-to-play
   POST /api/steam-owned              -> libreria completa Steam via Web API ufficiale
 Uso:  python3 server.py [porta]     (default 8765)
 Poi apri http://127.0.0.1:8765/
@@ -134,7 +136,9 @@ def scan_local_library():
 def parse_vdf(text):
     """Parser minimo per VDF di Steam (appmanifest/libraryfolders).
     Gestisce chiavi/valori tra virgolette e blocchi annidati."""
-    tokens=re.findall(r'"((?:[^"\\]|\\.)*)"|\{|\}',text or "")
+    tokens=[]
+    for m in re.finditer(r'"((?:[^"\\]|\\.)*)"|\{|\}', text or ""):
+        tokens.append(m.group(1).replace('\\"', '"') if m.group(0).startswith('"') else m.group(0))
     def parse(i):
         obj={}
         while i<len(tokens):
@@ -161,30 +165,14 @@ def _vdf_collect_paths(obj,out):
     elif isinstance(obj,list):
         for v in obj: _vdf_collect_paths(v,out)
 
-def _steam_app_name(appid):
-    cache=scan_steam_library.__dict__.setdefault("_name_cache",{})
-    if appid in cache:return cache[appid]
-    name=None
-    try:
-        url=f"https://store.steampowered.com/api/appdetails?appids={appid}&cc=IT&l=italian"
-        req=urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0 SHOWDOWN/1.0"})
-        with urllib.request.urlopen(req,timeout=10) as resp:
-            payload=json.loads(resp.read().decode("utf-8","ignore"))
-        entry=payload.get(str(appid)) or payload.get(appid) or {}
-        if isinstance(entry,dict) and entry.get("success"):
-            data=entry.get("data") or {}
-            name=data.get("name") if isinstance(data,dict) else None
-    except Exception:
-        name=None
-    cache[appid]=name
-    return name
-
 def steam_roots():
     home=os.path.expanduser("~")
     localappdata=os.environ.get("LOCALAPPDATA",os.path.join(home,"AppData","Local"))
     appdata=os.environ.get("APPDATA",os.path.join(home,"AppData","Roaming"))
     programdata=os.environ.get("ProgramData",r"C:\ProgramData")
     roots=[
+        r"C:\Program Files (x86)\Steam",
+        r"C:\Program Files\Steam",
         os.path.join(programdata,"Steam"),
         os.path.join(localappdata,"Steam"),
         os.path.join(appdata,"Steam"),
@@ -197,48 +185,229 @@ def steam_roots():
     if extra: roots += [d for d in extra.split(os.pathsep) if d]
     return list(dict.fromkeys(roots))
 
-def scan_steam_library():
-    """Legge i manifesti appmanifest_*.acf installati e le cartelle in
-    libraryfolders.vdf. Restituisce solo giochi con StateFlags bit 4 (Fully
-    Installed), escludendo bit 1 (uninstalled) e bit 2048 (uninstalling)."""
-    manifest_paths=set()
-    for root in steam_roots():
-        if not os.path.isdir(root):continue
-        lf=os.path.join(root,"libraryfolders.vdf")
-        if os.path.isfile(lf):
-            try:
-                with open(lf,encoding="utf-8",errors="ignore") as f:data=parse_vdf(f.read())
-            except Exception:
-                data=None
-            if data is not None:
-                paths=[]; _vdf_collect_paths(data,paths)
-                for p in paths:
-                    if os.path.isdir(p):
-                        manifest_paths.update(glob.glob(os.path.join(p,"steamapps","appmanifest_*.acf")))
-        manifest_paths.update(glob.glob(os.path.join(root,"steamapps","appmanifest_*.acf")))
-    apps=[]; seen=set()
-    for fp in sorted(manifest_paths):
+STEAM_SKIP_APPIDS = {"228980"}  # Steamworks Common Redistributables: non e' un gioco
+STEAMID64_BASE = 76561197960265728
+
+def _steam_login_account(roots):
+    """(steamid64, accountid32) dell'account marcato MostRecent in
+    config/loginusers.vdf, come scritto dal client Steam dopo il login.
+    Nessuna password/token viene letto: solo l'id pubblico dell'account."""
+    for root in roots:
+        fp = os.path.join(root, "config", "loginusers.vdf")
+        if not os.path.isfile(fp):
+            continue
         try:
-            with open(fp,encoding="utf-8",errors="ignore") as f:data=parse_vdf(f.read())
-            if not isinstance(data,dict):continue
-            state=data.get("AppState") if isinstance(data.get("AppState"),dict) else data
-            appid=str(state.get("appid") or state.get("appID") or state.get("AppID") or "")
-            if not appid.isdigit():continue
-            if appid in seen:continue
-            seen.add(appid)
-            stateflags=int(str(state.get("StateFlags") or state.get("stateflags") or "0"))
-            installed=bool(stateflags&4) and not bool(stateflags&(1|2048))
-            if not installed:continue
-            name=state.get("name") if isinstance(state.get("name"),str) else None
-            if not name:name=_steam_app_name(appid)
-            apps.append({"appid":appid,"name":name,"stateflags":stateflags,"installed":True,"file":os.path.basename(fp)})
+            with open(fp, encoding="utf-8", errors="ignore") as f:
+                data = parse_vdf(f.read())
         except Exception:
             continue
-    apps.sort(key=lambda a:(a.get("name") or "").lower())
-    dirs=[]; checked=[]
-    for root in steam_roots():
-        if os.path.isdir(root) and root not in checked:checked.append(root)
-    return apps,checked,dirs
+        users = data.get("users") if isinstance(data, dict) else None
+        if not isinstance(users, dict):
+            continue
+        best = None
+        for sid, info in users.items():
+            if not (isinstance(sid, str) and sid.isdigit() and isinstance(info, dict)):
+                continue
+            rank = (1 if str(info.get("MostRecent") or "") == "1" else 0,
+                    int(str(info.get("Timestamp") or "0")) if str(info.get("Timestamp") or "0").isdigit() else 0)
+            if best is None or rank > best[0]:
+                best = (rank, sid)
+        if best:
+            sid = best[1]
+            return sid, str(int(sid) - STEAMID64_BASE)
+    return None, None
+
+def _localconfig_appids(path):
+    """AppID elencati in userdata/<id>/config/localconfig.vdf (sezione apps):
+    il client loggato ci tiene lo stato locale di TUTTA la sua libreria,
+    giochi installati o no. E' l'equivalente Steam della cache
+    library-cache.json del Launcher Epic v2."""
+    out = set()
+    try:
+        with open(path, encoding="utf-8", errors="ignore") as f:
+            data = parse_vdf(f.read())
+    except Exception:
+        return out
+    def walk(o):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if k == "apps" and isinstance(v, dict) and v and all(str(kk).isdigit() for kk in v):
+                    out.update(str(kk) for kk in v)
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+    walk(data)
+    return out
+
+def _steam_names_batch(appids):
+    """Nomi via appdetails pubblico (una richiesta per AppID, in parallelo:
+    l'endpoint con piu' AppID insieme risponde 400), memorizzati in cache per
+    la vita del server. Restituisce solo i nomi trovati."""
+    cache = scan_steam_library.__dict__.setdefault("_batch_name_cache", {})
+    missing = [a for a in appids if a not in cache]
+    def fetch_one(aid):
+        try:
+            url = ("https://store.steampowered.com/api/appdetails?appids=" + aid
+                   + "&filters=basic&cc=US&l=en")
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 SHOWDOWN/1.0"})
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                raw = resp.read()
+            if raw[:2] == b"\x1f\x8b":  # Steam risponde gzip anche senza Accept-Encoding
+                import gzip as _gzip
+                raw = _gzip.decompress(raw)
+            payload = json.loads(raw.decode("utf-8", "ignore"))
+            entry = payload.get(aid) or {}
+            if isinstance(entry, dict) and entry.get("success"):
+                name = (entry.get("data") or {}).get("name")
+                if isinstance(name, str) and name.strip():
+                    return aid, name.strip()
+        except Exception:
+            return aid, None
+        return aid, None
+    if missing:
+        try:
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(max_workers=8) as ex:
+                for aid, name in ex.map(fetch_one, missing):
+                    if name:
+                        cache[aid] = name
+        except Exception:
+            for aid in missing:
+                _, name = fetch_one(aid)
+                if name:
+                    cache[aid] = name
+    return {a: cache[a] for a in appids if a in cache}
+
+def scan_steam_library():
+    """Legge la libreria Steam posseduta dalle cache locali del client loggato,
+    SENZA chiave API e senza password — come la scansione Epic v2:
+      * manifesti appmanifest_*.acf (StateFlags bit 4 = installato);
+      * userdata/<account>/config/localconfig.vdf sezione apps (tutta la
+        libreria dell'account loggato, anche mai installata su questo PC);
+      * appcache/librarycache/<appid>/ (locandine precaricate per i posseduti);
+      * appcache/stats/UserGameStats_<account>_<appid>.bin.
+    I nomi mancanti vengono completati in blocco dallo store pubblico.
+    Restituisce (apps, cartelle esistenti, [], meta): ogni app ha
+    appid/name/installed/sources."""
+    roots = steam_roots()
+    _, account32 = _steam_login_account(roots)
+    by_id = {}
+    def note(appid, source, name=None, installed=False, stateflags=0, file=None):
+        appid = str(appid or "")
+        if not appid.isdigit() or appid in STEAM_SKIP_APPIDS:
+            return
+        a = by_id.get(appid)
+        if a is None:
+            a = {"appid": appid, "name": None, "stateflags": 0, "installed": False,
+                 "sources": [], "file": None}
+            by_id[appid] = a
+        if source not in a["sources"]:
+            a["sources"].append(source)
+        if name and not a["name"]:
+            a["name"] = name
+        if installed:
+            a["installed"] = True
+            a["stateflags"] = stateflags
+        if file and not a["file"]:
+            a["file"] = file
+    # 1) manifesti: installati (e quelli solo scaricati/rimossi di recente)
+    manifest_paths = set()
+    for root in roots:
+        if not os.path.isdir(root):
+            continue
+        lf = os.path.join(root, "libraryfolders.vdf")
+        if os.path.isfile(lf):
+            try:
+                with open(lf, encoding="utf-8", errors="ignore") as f:
+                    data = parse_vdf(f.read())
+            except Exception:
+                data = None
+            if data is not None:
+                paths = []
+                _vdf_collect_paths(data, paths)
+                for p in paths:
+                    if os.path.isdir(p):
+                        manifest_paths.update(glob.glob(os.path.join(p, "steamapps", "appmanifest_*.acf")))
+        manifest_paths.update(glob.glob(os.path.join(root, "steamapps", "appmanifest_*.acf")))
+    for fp in sorted(manifest_paths):
+        try:
+            with open(fp, encoding="utf-8", errors="ignore") as f:
+                data = parse_vdf(f.read())
+            if not isinstance(data, dict):
+                continue
+            state = data.get("AppState") if isinstance(data.get("AppState"), dict) else data
+            appid = str(state.get("appid") or state.get("appID") or state.get("AppID") or "")
+            if not appid.isdigit():
+                continue
+            stateflags = int(str(state.get("StateFlags") or state.get("stateflags") or "0"))
+            installed = bool(stateflags & 4) and not bool(stateflags & (1 | 2048))
+            name = state.get("name") if isinstance(state.get("name"), str) else None
+            note(appid, "manifest", name=name, installed=installed,
+                 stateflags=stateflags, file=os.path.basename(fp))
+        except Exception:
+            continue
+    # 2) localconfig dell'account loggato (+ fallback: tutti gli userdata)
+    for root in roots:
+        if not os.path.isdir(root):
+            continue
+        ud = os.path.join(root, "userdata")
+        if not os.path.isdir(ud):
+            continue
+        accounts = [account32] if account32 else sorted(
+            (d for d in os.listdir(ud) if d.isdigit() and os.path.isdir(os.path.join(ud, d))),
+            reverse=True)
+        for acc in accounts:
+            if not acc:
+                continue
+            for appid in _localconfig_appids(os.path.join(ud, acc, "config", "localconfig.vdf")):
+                note(appid, "localconfig")
+    # 3) librarycache: una cartella per appid posseduto di cui il client ha scaricato le locandine
+    for root in roots:
+        for cand in (os.path.join(root, "appcache", "librarycache"),
+                     os.path.join(root, "Steam", "appcache", "librarycache")):
+            if not os.path.isdir(cand):
+                continue
+            try:
+                entries = os.listdir(cand)
+            except Exception:
+                continue
+            for d in entries:
+                if not d.isdigit():
+                    continue
+                sub = os.path.join(cand, d)
+                try:
+                    if os.path.isdir(sub) and any(os.path.isfile(os.path.join(sub, f)) for f in os.listdir(sub)[:5]):
+                        note(d, "librarycache")
+                except Exception:
+                    continue
+    # 4) statistiche utente: UserGameStats_<account>_<appid>.bin
+    for root in roots:
+        for fp in glob.glob(os.path.join(root, "appcache", "stats", "UserGameStats_*.bin")):
+            parts = os.path.basename(fp)[:-4].split("_")
+            if parts and parts[-1].isdigit():
+                if account32 and len(parts) >= 3 and parts[-2] != account32:
+                    continue
+                note(parts[-1], "stats")
+    # nomi per gli AppID senza titolo dai manifesti
+    unnamed = [a for a, v in by_id.items() if not v["name"]]
+    if unnamed:
+        for aid, nm in _steam_names_batch(unnamed).items():
+            by_id[aid]["name"] = nm
+    apps = sorted(by_id.values(), key=lambda a: (a.get("name") or "~").lower())
+    meta = {"owned": len(apps),
+            "installed": sum(1 for a in apps if a["installed"]),
+            "unnamed": sum(1 for a in apps if not a["name"]),
+            "account": account32,
+            "sources": {}}
+    for a in apps:
+        for s in a["sources"]:
+            meta["sources"][s] = meta["sources"].get(s, 0) + 1
+    checked = []
+    for root in roots:
+        if os.path.isdir(root) and root not in checked:
+            checked.append(root)
+    return apps, checked, [], meta
 
 STEAM_FREETOP_URL = "https://store.steampowered.com/freetop/?l=english&cc=US"
 EPIC_PROMOTIONS_URL = ("https://store-site-backend-static.ak.epicgames.com/"
@@ -254,11 +423,15 @@ def _fetch_public(url, timeout=20):
         "Accept-Language": "en-US,en;q=0.9,it;q=0.8",
     })
     with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return resp.read().decode("utf-8", "replace")
+        raw = resp.read()
+    if raw[:2] == b"\x1f\x8b":
+        import gzip as _gzip
+        raw = _gzip.decompress(raw)
+    return raw.decode("utf-8", "replace")
 
 def parse_steam_free_page(doc):
-    """Legge il tab 'Trending Free' della pagina free di Steam: appid, titolo,
-    data di uscita, capsule e conferma che il prezzo sia 'Free'."""
+    """Tab 'Trending Free' di Steam: appid, titolo, data di uscita, prezzo Free.
+    Le demo sono marcate (demo=True): il frontend le nasconde di default."""
     start = doc.find('id="tab_trendingfree_content"')
     if start < 0:
         return []
@@ -271,18 +444,18 @@ def parse_steam_free_page(doc):
             continue
         a = seg.rfind("<a ", 0, m.start())
         b = seg.find("</a>", m.start())
-        block = seg[a:b] if a >= 0 else seg[m.start():m.start() + 30000]
-        if not re.search(r'class="discount_final_price free"', block, re.I):
+        blk = seg[a:b] if a >= 0 else seg[m.start():m.start() + 30000]
+        if not re.search(r'class="discount_final_price free"', blk, re.I):
             continue
-        tm = re.search(r'class="tab_item_title">(.*?)</div>', block, re.S)
+        tm = re.search(r'class="tab_item_title">(.*?)</div>', blk, re.S)
         if not tm:
             continue
         title = html.unescape(re.sub(r"<[^>]+>", "", tm.group(1))).strip()
         if len(title) < 2:
             continue
-        im = re.search(r'data-delayed-image="([^"]+)"', block)
+        im = re.search(r'data-delayed-image="([^"]+)"', blk)
         image = html.unescape(im.group(1)) if im else ""
-        rl = re.search(r"Released:\s*([^<]+)", block)
+        rl = re.search(r"Released:\s*([^<]+)", blk)
         released = html.unescape(rl.group(1)).strip() if rl else ""
         seen.add(appid)
         rows.append({
@@ -310,7 +483,7 @@ def _flatten_epic_offers(groups):
 
 def _iso_ts(value):
     try:
-        from datetime import datetime, timezone
+        from datetime import datetime
         return datetime.fromisoformat(str(value).replace("Z", "+00:00")).timestamp()
     except Exception:
         return None
@@ -361,11 +534,24 @@ def parse_epic_free_payload(payload):
             "codeRedemption": bool(e.get("isCodeRedemptionOnly")),
             "note": "Vault / codice" if e.get("isCodeRedemptionOnly") else "Gratis in promo",
         })
+    out.sort(key=lambda x: (0 if x.get("status") == "free-now" else 1, str(x.get("freeUntil") or "")))
     return out[:24]
 
+def _steam_release_ts(value):
+    """Data di uscita Steam ('29 Dec, 2026') -> timestamp; None se non leggibile."""
+    if not value:
+        return None
+    from datetime import datetime
+    for fmt in ("%d %b, %Y", "%b %d, %Y", "%d %b %Y", "%b %Y"):
+        try:
+            return datetime.strptime(str(value).strip(), fmt).timestamp()
+        except Exception:
+            continue
+    return None
+
 def get_free_games(force=False):
-    """Feed gratuiti Steam + Epic con cache locale. Le due fonti sono indipendenti:
-    se una fallisce, la pagina resta usabile con l'altra e con un avviso."""
+    """Feed gratuiti Steam + Epic per la striscia 'Gratis ora' nella sezione
+    Free-to-play, con cache locale di 20 minuti. Fonti indipendenti."""
     now = time.time()
     if not force and _free_cache["data"] and now - _free_cache["at"] < FREE_TTL:
         return _free_cache["data"]
@@ -373,19 +559,20 @@ def get_free_games(force=False):
     epic, epic_err = [], None
     try:
         steam = parse_steam_free_page(_fetch_public(STEAM_FREETOP_URL))
+        # Ultime uscite prima: ordina per data di uscita decrescente (stabile per pari data)
+        steam.sort(key=lambda g: _steam_release_ts(g.get("released")) or 0, reverse=True)
     except Exception as e:
         steam_err = str(e)
     try:
         epic = parse_epic_free_payload(json.loads(_fetch_public(EPIC_PROMOTIONS_URL)))
     except Exception as e:
         epic_err = str(e)
-    games = steam + epic
     data = {
         "ok": bool(steam or epic),
         "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "steam": {"ok": bool(steam), "count": len(steam), "error": steam_err, "games": steam},
         "epic": {"ok": bool(epic), "count": len(epic), "error": epic_err, "games": epic},
-        "games": games,
+        "games": steam + epic,
         "errors": [x for x in (steam_err and "Steam: " + steam_err, epic_err and "Epic: " + epic_err) if x],
     }
     _free_cache.update(at=now, data=data)
@@ -462,8 +649,8 @@ class Handler(SimpleHTTPRequestHandler):
             self.wfile.write(body)
             return
         if parsed.path == "/api/steam-scan":
-            apps,checked,dirs=scan_steam_library()
-            body=json.dumps({"apps":apps,"names":[a.get("name") or "" for a in apps],"installed":[a["appid"] for a in apps],"dirs":dirs,"checked":checked},ensure_ascii=False).encode("utf-8")
+            apps,checked,dirs,meta=scan_steam_library()
+            body=json.dumps({"apps":apps,"names":[a.get("name") or "" for a in apps if a.get("name")],"installed":[a["appid"] for a in apps if a.get("installed")],"appIds":{a["name"]:a["appid"] for a in apps if a.get("name")},"dirs":dirs,"checked":checked,"meta":meta},ensure_ascii=False).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type","application/json; charset=utf-8")
             self.send_header("Cache-Control","no-store")
