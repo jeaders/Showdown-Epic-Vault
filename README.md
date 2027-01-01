@@ -48,7 +48,7 @@
 - Sezione dedicata **Free-to-play** (nav laterale e card in Home) con i giochi gratuiti o free-to-play del catalogo.
 - Contatori: titoli totali, quelli nella tua libreria, quelli ottimali/giocabili sul tuo PC e spazio stimato.
 - I giochi F2P restano compatibili con i filtri Epic/Steam e con l’arricchimento da Steam.
-- In cima alla sezione, striscia **“Gratis ora”** dal vivo (`GET /api/free-games` via `server.py`, cache 20 min): promo/vault Epic con scadenza, conto alla rovescia e promemoria “segna riscattato” salvato nel browser, gratuiti Steam **ordinati per data di uscita**; le demo sono nascoste salvo spunta “Includi le demo”. Ogni scheda si può aggiungere alla libreria (i giochi Steam aggiunti vengono arricchiti subito con copertina e requisiti). I titoli già presenti in questa striscia non vengono ripetuti nella griglia del catalogo sottostante.
+- In cima alla sezione, striscia **“Gratis ora”** dal vivo (`GET /api/free-games` via `server.py`, cache 20 min): promo/vault Epic con scadenza, conto alla rovescia e promemoria “segna riscattato” salvato nel browser, gratuiti Steam **ordinati per data di uscita**; le demo sono nascoste salvo spunta “Includi le demo”. Ogni scheda si può aggiungere alla libreria (i giochi Steam aggiunti vengono arricchiti subito con copertina e requisiti). I titoli già presenti in questa striscia non vengono ripetuti nella griglia del catalogo sottostante. Senza server (es. apertura del file o sito Pages) la striscia mostra in fallback i free-to-play del catalogo.
 
 ### Compatibilità PC automatica
 - **Rilevamento nel browser**: GPU (WebGL) classificata su un database da 60+ modelli con punteggio di potenza, core CPU, RAM, schermo, sistema operativo e spazio stimato.
@@ -65,10 +65,11 @@
 ### Importa la tua libreria Epic/Steam
 | Metodo | Come |
 |---|---|
+| **Scansione locale Epic (automatica)** | Con il sito in locale via `server.py`: pulsante “Scansiona automaticamente il mio PC” — il server legge i manifesti `.item`/`installed.json` di Epic/Legendary/Heroic e la cache `library-cache.json` del Launcher v2 loggato (che include anche i giochi posseduti non installati) |
 | **Scansione locale Steam (tutta la libreria del client loggato)** | Con il sito in locale via `server.py`: pulsante “Scansiona libreria Steam” — come la cache Epic v2, il server legge le cache locali del client Steam già loggato: manifesti `appmanifest_*.acf` (bit 4 = installato), sezione `apps` di `userdata/<account>/config/localconfig.vdf`, locandine `appcache/librarycache/` e statistiche. Trova i giochi posseduti anche se non installati, senza password né API Key |
 | **Cartella Manifests Epic** | Trascina i file `.item` da `C:\ProgramData\Epic\EpicGamesLauncher\Data\Manifests` (Windows) o seleziona la cartella col picker (supporta anche la scansione di cartelle trascinate) |
 | **File Steam** | Seleziona un o più `appmanifest_*.acf` dal picker: il browser legge appid/StateFlags e il nome dal feed Steam |
-| **Libreria Steam completa — script browser** | `Importa` → passo 4: copia lo script, incollalo nella Console su `store.steampowered.com/account/licenses/` (loggato) e scarica `steam-libreria.txt` con righe `AppID|Titolo`; trascina/importa il file. Preserva l’AppID per l’arricchimento. |
+| **Libreria Steam completa — script browser** | `Importa` → passo 4: copia lo script, incollalo nella Console su `store.steampowered.com/account/licenses/` (loggato) e scarica `steam-libreria.txt` con righe `AppID|Titolo`, `bundle:ID|Titolo` e `package:ID|Titolo`; trascina/importa il file. Preserva gli ID per l’arricchimento. |
 | **Libreria Steam completa — API ufficiale** | `Importa` → passo 4: inserisci SteamID64 (17 numeri) e una Steam Web API Key (profilo/dettagli pubblici); il server chiama `IPlayerService/GetOwnedGames` e importa tutta la libreria posseduta, anche non installata. La chiave non viene salvata. |
 | **File `steam-libreria.txt`/JSON** | Righe `AppID|Titolo`, `bundle:ID|Titolo`, `package:ID|Titolo` (o `sub:ID|Titolo`) o JSON con `appid`/`name`/`bundleId`/`bundle`/`packageId`/`package`: il parser riconosce i formati e conserva l’ID; pacchetti e bundle diventano voci personalizzate o il gioco del pacchetto |
 | **File** | `.json` (export Legendary/Heroic, `installed.json`), `.txt`/`.csv`, pagina HTML salvata, manifesti singoli |
@@ -78,7 +79,7 @@
 
 Questa è la parte che crea più confusione, quindi è scritta senza giri di parole. **SHOWDOWN non ha un login Epic, di proposito:**
 
-1. **Epic non espone la libreria personale a terze parti.** Non esiste un’API pubblica che un sito come questo possa chiamare per dire “dammi i giochi dell’account di questo utente”. Steam non offre un login/OAuth per i siti terzi, ma la **Web API ufficiale** `IPlayerService/GetOwnedGames` può restituire la libreria completa se l’utente fornisce SteamID64 e una Steam Web API Key e il profilo/dettagli dei giochi sono pubblici. In alternativa lo script della pagina licenze legge la sessione del browser. Per i giochi installati si usano comunque i manifesti locali.
+1. **Epic non espone la libreria personale a terze parti.** Non esiste un’API pubblica che un sito come questo possa chiamare per dire “dammi i giochi dell’account di questo utente”. Steam non offre un login/OAuth per i siti terzi, ma la **Web API ufficiale** `IPlayerService/GetOwnedGames` può restituire la libreria completa se l’utente fornisce SteamID64 e una Steam Web API Key e il profilo/dettagli dei giochi sono pubblici. In alternativa lo script della pagina licenze legge la sessione del browser. Per i giochi installati si usano comunque i manifesti locali; per Steam anche le cache del client loggato (punto 3).
 2. **Un OAuth “vero” non è fattibile per questo progetto.** Richiederebbe un’app sviluppatore registrata e approvata da Epic, più un backend che custodisca il *client secret* (un sito statico non può nasconderlo nel codice pubblicato) — e anche così l’accesso sarebbe limitato ai prodotti registrati in quell’app/sandbox, non alla libreria personale di un utente. Per questo motivo il vecchio pulsante di login è stato **rimosso**: salvava solo un nome visualizzato e non trovava nessun gioco, generando confusione.
 3. **I giochi arrivano da file o da una richiesta dell’utente, non da un login implicito.** Scansione locale (`server.py`), manifesti `.item` del Launcher Epic, file esportati da Legendary/Heroic, elenco incollato, script della pagina licenze Steam o Web API Steam: in tutti i casi sono **i tuoi dati** a essere letti nel browser o dal server locale. Nessuna password Epic/Steam viene chiesta o conservata. Per Steam la scansione locale legge le cache del client già loggato (`localconfig.vdf`, `librarycache`, manifesti): trova tutta la libreria posseduta, anche non installata, senza API Key; script `steam-libreria.txt` e Web API ufficiale restano come alternative se il client non è mai stato aperto su quel PC.
 4. **Cosa trova la scansione:** per Epic, i manifesti dei giochi installati più la cache `library-cache.json` del Launcher v2 loggato (che include anche i non installati); per Steam, le cache locali del client loggato (`localconfig.vdf`/`librarycache`/manifesti), che includono i posseduti non installati. Servono il Launcher/Steam aperti con login almeno una volta su quel PC, perché le cache le scrive il client. Per l’intera libreria cloud Epic anche senza cache usa l’esportazione di Legendary (`legendary list-games`) o Heroic e importa il JSON; per Steam senza client locale usa lo script della pagina licenze o la Web API ufficiale.
@@ -86,11 +87,18 @@ Questa è la parte che crea più confusione, quindi è scritta senza giri di par
 In sintesi: **niente login e niente password; apri “Importa”, usa la scansione locale Steam/Epic, la cartella Manifests, lo script Steam o la Web API Steam per la libreria completa, e la tua collezione si riempie con i giochi trovati.**
 
 ### Privacy e dati
-- **Tutto resta nel tuo browser** (localStorage): libreria, preferiti, spec PC, ultima sezione. Nessun account SHOWDOWN, nessun tracciamento.
+- **Tutto resta nel tuo browser** (localStorage): libreria, preferiti, spec PC, ultima sezione, provenienze delle scansioni e promemoria “segna riscattato”. Nessun account SHOWDOWN, nessun tracciamento.
 - SHOWDOWN **non ha un login Epic e non chiede credenziali o token**: Epic non espone la libreria personale a terze parti (vedi la sezione sopra); i giochi sono letti dai tuoi file locali, direttamente nel browser. Per la libreria Steam completa puoi usare lo script della pagina licenze (nessun dato esce dal browser) oppure la Web API Steam con SteamID64 + API Key: la chiave è usata solo per la singola richiesta, non viene salvata e non viene scritta nei log.
 - `server.py` è in ascolto solo su `127.0.0.1` (localhost) e fa da ponte verso i feed pubblici e, se fornite, verso la Web API Steam: nessun dato personale lascia il PC, e la chiave Steam non è conservata.
 
 ---
+
+## Sito pubblicato (GitHub Pages)
+
+- **Presentazione (home/portfolio):** https://jeaders.github.io/Showdown-Epic-Vault/
+- **Launcher pubblicato:** https://jeaders.github.io/Showdown-Epic-Vault/app.html (versione statica: catalogo, compatibilità PC, import da file e fallback gratuiti del catalogo; scansioni locali del disco, feed dal vivo e Web API richiedono `server.py` in locale)
+
+Il sito si aggiorna a ogni push su `main` (sorgente Pages: branch `main`, cartella root).
 
 ## Avvio locale
 
@@ -98,7 +106,7 @@ In sintesi: **niente login e niente password; apri “Importa”, usa la scansio
 ```bash
 python server.py            # porta 8765 di default (python3 su macOS/Linux)
 python server.py 8080       # porta personalizzata
-# poi apri http://127.0.0.1:8765/app.html (la radice / e' la pagina di presentazione)
+# poi apri http://127.0.0.1:8765/app.html (la radice / è la pagina di presentazione)
 ```
 Richiede solo Python 3 (libreria standard, nessuna installazione). `/api/steam-owned` accetta una POST con SteamID64 e API Key per importare la libreria completa Steam come alternativa alla scansione locale delle cache del client.
 
@@ -120,7 +128,7 @@ assets/images/logo.svg      # logo vettoriale (favicon)
 assets/images/logo.png      # logo 512px (sidebar, Open Graph)
 assets/images/banner.png    # banner repo/social 1280×640
 assets/screenshots/         # screenshot del sito usati in questo README
-server.py                   # server locale: scansione manifesti/cache Epic e Steam, Web API Steam (solo localhost)
+server.py                   # server locale: scansione manifesti/cache Epic e Steam, feed gratis, Web API Steam (solo localhost)
 LICENSE                     # licenza MIT
 ```
 
