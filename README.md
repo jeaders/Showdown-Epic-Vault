@@ -98,11 +98,11 @@ In sintesi: **niente login e niente password; apri “Importa”, usa la scansio
 ```bash
 python server.py            # porta 8765 di default (python3 su macOS/Linux)
 python server.py 8080       # porta personalizzata
-# poi apri http://127.0.0.1:8765/
+# poi apri http://127.0.0.1:8765/app.html (la radice / e' la pagina di presentazione)
 ```
 Richiede solo Python 3 (libreria standard, nessuna installazione). `/api/steam-owned` accetta una POST con SteamID64 e API Key per importare la libreria completa Steam come alternativa alla scansione locale delle cache del client.
 
-**Alternativa rapida:** apri `index.html` nel browser. Funziona tutto (libreria, requisiti, embed YouTube, import da file); mancano il ponte feed Steam multi-trailer, la scansione automatica del disco e l’import via Web API Steam, che richiedono `server.py`.
+**Alternativa rapida:** apri `app.html` nel browser. Funziona tutto (libreria, requisiti, embed YouTube, import da file); mancano il ponte feed Steam multi-trailer, la scansione automatica del disco e l’import via Web API Steam, che richiedono `server.py`.
 
 Requisiti: un browser moderno (Chrome/Edge/Firefox/Safari). Per trailer e copertine serve connessione internet.
 
@@ -111,7 +111,8 @@ Requisiti: un browser moderno (Chrome/Edge/Firefox/Safari). Per trailer e copert
 ## Struttura del progetto
 
 ```
-index.html                  # interfaccia: sidebar, viste, modali, import
+index.html                  # pagina di presentazione (home di GitHub Pages / portfolio)
+app.html                    # interfaccia launcher: sidebar, viste, modali, import
 assets/css/style.css        # tema cyberpunk, animazioni, responsive
 assets/js/data.js           # catalogo 49 giochi Epic/Steam + requisiti + database GPU + trailer YouTube
 assets/js/app.js            # rilevamento PC, compatibilità, import Epic/Steam, libreria Steam completa, media

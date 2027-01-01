@@ -865,7 +865,7 @@ class Handler(SimpleHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-    print(f"SHOWDOWN in ascolto su http://127.0.0.1:{port}/  (Ctrl+C per fermare)")
+    print(f"SHOWDOWN in ascolto su http://127.0.0.1:{port}/app.html  (Ctrl+C per fermare)")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

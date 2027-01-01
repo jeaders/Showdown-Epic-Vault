@@ -3,361 +3,169 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SHOWDOWN — La tua libreria Epic/Steam intelligente</title>
-<meta name="description" content="Conta i giochi Epic/Steam, scopri quali girano sul tuo PC, confronta requisiti minimi e consigliati, guarda trailer e screenshot prima di installare.">
-<meta property="og:title" content="SHOWDOWN — La tua libreria Epic/Steam intelligente">
-<meta property="og:description" content="Conta i giochi Epic/Steam, verifica la compatibilità col tuo PC e guarda trailer e screenshot prima di installare.">
-<meta property="og:type" content="website">
-<meta property="og:image" content="assets/images/logo.png">
+<title>SHOWDOWN — Epic/Steam Vault · PC Check | Presentazione</title>
+<meta name="description" content="SHOWDOWN conta i tuoi giochi Epic/Steam, verifica quali girano sul tuo PC e ti mostra trailer ufficiali, screenshot e requisiti minimi/consigliati prima di installare.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800;900&family=Inter:wght@400;500;600;700;800&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/style.css">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" type="image/svg+xml" href="assets/images/logo.svg">
-<link rel="apple-touch-icon" href="assets/images/logo.png">
+<style>
+:root{
+  --bg:#05060a; --panel:rgba(255,255,255,.045); --line:rgba(255,255,255,.10); --line2:rgba(255,255,255,.18);
+  --txt:#eef1f8; --muted:#9aa3b8; --cyan:#22d3ee; --violet:#8b5cf6; --magenta:#ec4899; --green:#34d399; --amber:#fbbf24;
+  --grad:linear-gradient(92deg,var(--cyan),var(--violet) 52%,var(--magenta));
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--txt);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:hidden}
+::selection{background:var(--violet);color:#fff}
+.bg{position:fixed;inset:0;z-index:-1;overflow:hidden;background:radial-gradient(1100px 560px at 85% -10%,#1b1035 0%,transparent 60%),radial-gradient(900px 640px at -10% 108%,#06202b 0%,transparent 55%),var(--bg)}
+.aurora{position:absolute;width:52vw;height:52vw;border-radius:50%;filter:blur(95px);opacity:.5}
+.a1{background:radial-gradient(circle,#6d28d9,transparent 65%);top:-16vw;right:-8vw;animation:drift 24s ease-in-out infinite alternate}
+.a2{background:radial-gradient(circle,#0e7490,transparent 65%);bottom:-20vw;left:-8vw;animation:drift 28s ease-in-out infinite alternate-reverse}
+@keyframes drift{from{transform:translate(0,0) scale(1)}to{transform:translate(-7vw,6vw) scale(1.14)}}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+header{position:sticky;top:0;z-index:10;backdrop-filter:blur(12px);background:rgba(5,6,10,.78);border-bottom:1px solid var(--line)}
+.nav{display:flex;align-items:center;gap:26px;padding:14px 0}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--txt)}
+.brand img{width:44px;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.16);box-shadow:0 8px 24px rgba(139,92,246,.45)}
+.brand b{font-family:Orbitron;letter-spacing:.14em;font-size:1rem;display:block}
+.brand span{font-size:.58rem;letter-spacing:.2em;color:var(--muted);font-weight:700}
+.nav nav{margin-left:auto;display:flex;gap:22px;align-items:center}
+.nav nav a{color:var(--muted);text-decoration:none;font-weight:600;font-size:.92rem}
+.nav nav a:hover{color:#fff}
+.btn{display:inline-flex;align-items:center;gap:9px;padding:12px 22px;border-radius:13px;font-weight:800;font-size:.95rem;text-decoration:none;transition:.22s;border:1px solid transparent}
+.btn.primary{background:var(--grad);color:#fff;box-shadow:0 12px 30px rgba(139,92,246,.45)}
+.btn.primary:hover{filter:brightness(1.16);transform:translateY(-2px)}
+.btn.ghost{background:var(--panel);border-color:var(--line2);color:var(--txt)}
+.btn.ghost:hover{border-color:var(--cyan);color:var(--cyan)}
+.btn.sm{padding:9px 16px;font-size:.87rem;border-radius:11px}
+.hero{text-align:center;padding:84px 0 30px;animation:rise .8s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+.eyebrow{display:inline-flex;gap:9px;align-items:center;font-size:.7rem;letter-spacing:.26em;font-weight:800;color:#67e8f9;border:1px solid rgba(103,232,249,.35);background:rgba(34,211,238,.08);padding:8px 16px;border-radius:99px}
+.eyebrow i{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 12px var(--green);display:block}
+.hero h1{font-family:Orbitron;font-size:clamp(2.4rem,6vw,4.4rem);font-weight:900;line-height:1.06;margin:24px auto 18px;max-width:900px}
+.grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.lead{color:#c3cad9;font-size:1.13rem;line-height:1.7;max-width:720px;margin:0 auto}
+.hero-actions{display:flex;gap:13px;justify-content:center;flex-wrap:wrap;margin-top:30px}
+.banner{display:block;width:100%;max-width:1080px;margin:44px auto 0;border-radius:24px;border:1px solid var(--line2);box-shadow:0 34px 90px rgba(0,0,0,.65),0 0 60px rgba(139,92,246,.22);animation:rise .9s .15s cubic-bezier(.2,.8,.2,1) both}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:42px 0 8px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:20px;text-align:center}
+.stat b{font-family:Orbitron;font-size:1.55rem;display:block;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.stat span{color:var(--muted);font-size:.78rem;font-weight:700;letter-spacing:.05em;display:block;margin-top:6px}
+section{padding:64px 0 8px}
+.kicker{font-size:.68rem;letter-spacing:.28em;font-weight:800;color:var(--cyan);text-align:center}
+h2{font-family:Orbitron;font-size:clamp(1.6rem,3.4vw,2.4rem);text-align:center;margin:10px 0 12px}
+.sub{text-align:center;color:var(--muted);max-width:680px;margin:0 auto;line-height:1.65}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:36px}
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin-top:36px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:19px;padding:26px;transition:.25s}
+.card:hover{transform:translateY(-5px);border-color:rgba(255,255,255,.28);box-shadow:0 22px 48px rgba(0,0,0,.5)}
+.card .ic{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font-size:1.3rem;margin-bottom:15px;background:rgba(139,92,246,.16);border:1px solid rgba(139,92,246,.45);color:var(--cyan)}
+.card h3{font-family:Rajdhani,Inter,sans-serif;font-size:1.22rem;margin-bottom:8px}
+.card p{color:var(--muted);font-size:.92rem;line-height:1.65}
+.step-num{font-family:Orbitron;font-size:2rem;font-weight:900;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.shot{display:block;border-radius:17px;overflow:hidden;border:1px solid var(--line2);transition:.25s}
+.shot:hover{transform:translateY(-4px);border-color:var(--cyan);box-shadow:0 24px 54px rgba(0,0,0,.6)}
+.shot img{width:100%;display:block}
+.figcap{color:var(--muted);font-size:.85rem;text-align:center;margin-top:10px;font-weight:600}
+.cta{margin:70px 0 10px;border-radius:26px;padding:46px 34px;text-align:center;position:relative;overflow:hidden;
+  background:linear-gradient(120deg,rgba(34,211,238,.16),rgba(139,92,246,.20) 55%,rgba(236,72,153,.16));border:1px solid var(--line2)}
+.cta h2{margin-top:0}
+.cta p{color:#d6dbe8;max-width:640px;margin:0 auto 8px;line-height:1.65}
+.codechip{display:inline-block;margin-top:14px;background:#07090f;border:1px solid var(--line2);border-radius:12px;padding:12px 20px;font-family:ui-monospace,Consolas,monospace;color:var(--cyan);font-size:.95rem}
+.cta .btn{margin-top:24px}
+footer{border-top:1px solid var(--line);margin-top:64px;padding:28px 0 36px;color:var(--muted2,#6b748c);font-size:.82rem;line-height:1.7;text-align:center}
+footer a{color:var(--cyan);text-decoration:none;font-weight:700}
+@media(max-width:900px){.grid3{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.nav nav a:not(.btn){display:none}}
+@media(max-width:640px){.grid2{grid-template-columns:1fr}.hero{padding-top:56px}}
+</style>
 </head>
 <body>
-<div class="bg-scene" aria-hidden="true">
-  <div class="aurora a1"></div><div class="aurora a2"></div><div class="aurora a3"></div>
-  <div class="grid-floor"></div><canvas id="particles"></canvas>
-</div>
+<div class="bg" aria-hidden="true"><div class="aurora a1"></div><div class="aurora a2"></div></div>
 
-<div id="app">
-  <aside id="sidebar">
-    <div class="logo">
-      <img class="logo-img" src="assets/images/logo.png" alt="Logo SHOWDOWN" width="52" height="52">
-      <div><strong>SHOWDOWN</strong><span>EPIC/STEAM VAULT · PC CHECK</span></div>
+<header><div class="wrap nav">
+  <a class="brand" href="index.html"><img src="assets/images/logo.png" alt="Logo SHOWDOWN"><span><b>SHOWDOWN</b><span>EPIC VAULT · PC CHECK</span></span></a>
+  <nav>
+    <a href="#come-funziona">Come funziona</a>
+    <a href="#funzionalita">Funzionalità</a>
+    <a href="#screenshot">Screenshot</a>
+    <a class="btn primary sm" href="app.html">Apri il launcher</a>
+  </nav>
+</div></header>
+
+<main class="wrap">
+  <div class="hero">
+    <span class="eyebrow"><i></i> EPIC + STEAM · PC CHECK</span>
+    <h1>La tua libreria Epic/Steam,<br><span class="grad">verificata sul tuo PC.</span></h1>
+    <p class="lead">SHOWDOWN conta i tuoi giochi Epic/Steam, ti dice quali girano sul tuo computer e ti mostra trailer ufficiali, screenshot e requisiti minimi/consigliati <b style="color:#fff">prima</b> di installare. Include una sezione <b style="color:#fff">Free-to-play</b> e una <b style="color:#fff">Nuove gratis</b> con feed Steam + Epic.</p>
+    <div class="hero-actions">
+      <a class="btn primary" href="app.html">▶ Apri SHOWDOWN</a>
+      <a class="btn ghost" href="#screenshot">Vedi gli screenshot</a>
     </div>
-
-    <nav class="nav" id="mainNav">
-      <button class="nav-btn active" data-view="home"><span class="ic">◆</span> Home</button>
-      <button class="nav-btn" data-view="library"><span class="ic">▦</span> La mia libreria <b id="navLibCount" class="pill">0</b></button>
-      <button class="nav-btn" data-view="catalog"><span class="ic">✦</span> Catalogo</button>
-      <button class="nav-btn" data-view="f2p"><span class="ic">🆓</span> Free-to-play <b id="navF2PCount" class="pill">0</b></button>
-      <button class="nav-btn" data-view="pc"><span class="ic">⬢</span> Il mio PC <span id="navPcDot" class="live-dot" title="Spec rilevate"></span></button>
-      <button class="nav-btn" data-view="import"><span class="ic">↓</span> Importa</button>
-    </nav>
-
-    <div class="side-pc" id="sidePc">
-      <p class="side-label">IL TUO PC · RILEVAMENTO LIVE</p>
-      <div class="side-pc-row"><span>Schermata</span><b id="sideRes">—</b></div>
-      <div class="side-pc-row"><span>Core CPU</span><b id="sideCpu">—</b></div>
-      <div class="side-pc-row"><span>RAM</span><b id="sideRam">—</b></div>
-      <div class="side-pc-row gpu"><span>GPU</span><b id="sideGpu">Rilevo…</b></div>
-      <div class="gpu-meter"><i id="sideGpuBar"></i></div>
-      <p class="side-tier" id="sideTier">Analisi scheda video in corso…</p>
-      <button class="btn ghost sm block" id="btnRedetectSide">↻ Rileva di nuovo</button>
-    </div>
-
-    <div class="side-import">
-      <p class="side-label">I TUOI GIOCHI</p>
-      <p class="muted small">SHOWDOWN legge la libreria dai file del Launcher sul tuo PC (scansione locale o manifesti) oppure dalla libreria Steam installata: nessun login Epic/Steam serve, e nessuna password viene mai chiesta.</p>
-      <button class="btn primary sm block" data-goto="import">Importa la libreria ↓</button>
-    </div>
-    <p class="side-foot">Dati salvati solo nel tuo browser.<br>Nessuna password viene chiesta o conservata.</p>
-  </aside>
-  <div id="sidebarScrim"></div>
-
-  <main id="main">
-    <header id="topbar">
-      <button id="btnMenu" class="icon-btn" aria-label="Apri menu">☰</button>
-      <div class="search-wrap">
-        <span>⌕</span>
-        <input id="globalSearch" type="search" placeholder="Cerca un gioco nella tua libreria o nel catalogo…  (es. Cyberpunk, Elden Ring, GTA)">
-      </div>
-      <div class="top-pc-badge" id="topPcBadge" title="Apri scheda PC">—</div>
-      <button class="btn primary" data-goto="import">⇩ Importa</button>
-    </header>
-
-    <!-- =============== HOME =============== -->
-    <section class="view active" id="view-home">
-      <div class="hero" id="hero">
-        <div class="hero-slides" id="heroSlides"></div>
-        <div class="hero-grad"></div>
-        <div class="hero-content" id="heroContent"></div>
-        <div class="hero-dots" id="heroDots"></div>
-      </div>
-
-      <div class="stats" id="statsRow">
-        <article class="stat c-cyan"><span class="stat-ic">▦</span><div><b id="statTotal">0</b><p>Giochi in libreria</p></div></article>
-        <article class="stat c-green"><span class="stat-ic">▶</span><div><b id="statOptimal">0</b><p>Ottimali sul tuo PC</p></div></article>
-        <article class="stat c-lime"><span class="stat-ic">✓</span><div><b id="statPlayable">0</b><p>Giocabili (anche con compromessi)</p></div></article>
-        <article class="stat c-red"><span class="stat-ic">✕</span><div><b id="statBlocked">0</b><p>Sopra le capacità del PC</p></div></article>
-        <article class="stat c-violet"><span class="stat-ic">⭱</span><div><b id="statSize">0 GB</b><p>Spazio totale giochi</p></div></article>
-      </div>
-
-      <div class="panel" id="installTipsPanel">
-        <p class="kicker">DOPO LA SCANSIONE</p><h2 style="margin:2px 0 6px">Da installare <em>prima</em></h2>
-        <p class="muted small">I tuoi giochi ordinati per verdetto sul tuo PC reale: ottimali prima, poi quelli che ci stanno nel disco libero.</p>
-        <div id="installTips"></div>
-        <div id="installStats"></div>
-      </div>
-
-      <div class="section-head"><div><p class="kicker">PRONTI SUL TUO PC</p><h2>Puoi giocarci <em>adesso</em></h2></div><button class="link-btn" data-goto="library">Vedi tutta la libreria →</button></div>
-      <div class="grid cards" id="homePlayable"></div>
-
-      <div class="section-head"><div><p class="kicker">DA SCOPRIRE PRIMA DI INSTALLARE</p><h2>Trailer, screenshot <em>e requisiti</em></h2></div><button class="link-btn" data-goto="catalog">Esplora il catalogo →</button></div>
-      <div class="grid cards" id="homeCatalog"></div>
-
-      <div class="section-head"><div><p class="kicker">GRATIS E SENZA CREDITI</p><h2>Free-to-play <em>che vale la pena</em></h2></div><button class="link-btn" data-goto="f2p">Tutti i free-to-play →</button></div>
-      <div class="grid cards" id="homeF2P"></div>
-    </section>
-
-    <!-- =============== LIBRERIA =============== -->
-    <section class="view" id="view-library">
-      <div class="page-head">
-        <div><p class="kicker">LA MIA COLLEZIONE EPIC</p><h1>La tua libreria <span class="grad-text" id="libTitleCount">0 giochi</span></h1>
-        <p class="muted">Ogni scheda mostra subito se il gioco gira sul tuo PC. Clicca un gioco per trailer, screenshot, gameplay e confronto requisiti minimi / consigliati con le tue spec.</p></div>
-      </div>
-      <div class="toolbar">
-        <div class="chips" id="libFilters">
-          <button class="chip active" data-filter="all">Tutti</button>
-          <button class="chip" data-filter="optimal">Ottimali</button>
-          <button class="chip ok" data-filter="playable">Giocabili</button>
-          <button class="chip warn" data-filter="compromise">Con compromessi</button>
-          <button class="chip bad" data-filter="blocked">Non compatibili</button>
-          <button class="chip" data-filter="fav">★ Preferiti</button>
-          <button class="chip warn" data-filter="stale">⟳ Da ricontrollare</button>
-          <button class="chip ok" data-filter="installed">✓ Installati</button>
-          <button class="chip" data-filter="notinstalled">○ Non installati</button>
-          <button class="chip" data-filter="fits">💾 Ci sta ora</button>
-          <span class="chip-sep"></span>
-          <button class="chip steam-chip" data-store="steam">♠ Steam</button>
-          <button class="chip" data-store="epic">🎮 Epic</button>
-        </div>
-        <div class="row gap">
-          <select id="libSort" class="select">
-            <option value="added">Ordine di importazione</option>
-            <option value="name">Nome A–Z</option>
-            <option value="size">Dimensioni (più grandi)</option>
-            <option value="ease">Più facili da far girare</option>
-          </select>
-          <button class="btn ghost sm" id="btnExportCsv" title="Scarica la libreria corrente come CSV (Excel)">⬇ CSV</button>
-          <button class="btn ghost sm" id="btnExportPdf" title="Stampa o salva la libreria corrente in PDF">Esporta PDF</button>
-          <button class="chip" id="btnOnlyReal" title="Nascondi DLC, espansioni e tool dalla vista">Solo giochi veri</button>
-          <button class="btn ghost sm" id="btnPurgeDlc" title="Rimuove dalla libreria le voci DLC/tool/artbook">🧹 Pulisci DLC/tool</button>
-        </div>
-      </div>
-      <p class="result-line" id="libResultLine"></p>
-      <div class="grid cards" id="libraryGrid"></div>
-      <div class="empty" id="libraryEmpty" hidden>
-        <div class="empty-art">▦</div><h3>Nessun gioco qui (ancora)</h3>
-        <p>Importa la tua libreria Epic/Steam oppure aggiungi giochi dal catalogo.</p>
-        <div class="row gap center"><button class="btn primary" data-goto="import">Importa</button><button class="btn ghost" data-goto="catalog">Sfoglia il catalogo</button></div>
-      </div>
-    </section>
-
-    <!-- =============== CATALOGO =============== -->
-    <section class="view" id="view-catalog">
-      <div class="page-head">
-        <div><p class="kicker">CATALOGO COMPATIBILITÀ PC · 49 TITOLI EPIC + STEAM</p><h1>Esplora prima, <span class="grad-text">installa dopo</span></h1>
-        <p class="muted">Grandi titoli disponibili su Epic Games Store o Steam con requisiti reali minimi e consigliati, trailer e screenshot. Aggiungi quelli che possiedi alla tua libreria con un clic.</p></div>
-      </div>
-      <div class="toolbar"><div class="chips" id="catFilters"></div>
-        <select id="catSort" class="select"><option value="pop">Più popolari</option><option value="name">Nome A–Z</option><option value="ease">Compatibilità PC</option><option value="size">Dimensioni</option></select>
-      </div>
-      <p class="result-line" id="catResultLine"></p>
-      <div class="grid cards" id="catalogGrid"></div>
-    </section>
-
-    <!-- =============== PC =============== -->
-    <section class="view" id="view-pc">
-      <div class="page-head">
-        <div><p class="kicker">RILEVAMENTO AUTOMATICO DEL SISTEMA</p><h1>Questo è <span class="grad-text">il tuo PC</span></h1>
-        <p class="muted">Il sito legge in automatico ciò che il browser può vedere (GPU, core, RAM, schermo). Per CPU e GPU esatte — che i browser non rivelano per privacy — scegli il modello qui sotto: i verdetti su ogni gioco si ricalcolano all’istante.</p></div>
-        <button class="btn primary" id="btnRedetect">↻ Rileva di nuovo</button>
-      </div>
-
-      <div class="pc-grid" id="pcGrid"></div>
-
-      <div class="panel-grid">
-        <div class="panel">
-          <h3>Precisa le tue spec <span class="tag">consigliato</span></h3>
-          <p class="muted small">Scegli i modelli reali del tuo PC (li trovi in Impostazioni → Sistema → Info su Windows, o in dxdiag).</p>
-          <label class="fld">Scheda video (GPU)<select id="ovGpu" class="select full"></select></label>
-          <label class="fld">Processore (CPU)<select id="ovCpu" class="select full"></select></label>
-          <label class="fld">RAM installata <b id="ovRamVal" class="grad-text">16 GB</b>
-            <input type="range" id="ovRam" min="4" max="64" step="2" value="16" class="range">
-            <span class="range-marks"><span>4</span><span>8</span><span>12</span><span>16</span><span>24</span><span>32</span><span>48</span><span>64 GB</span></span>
-          </label>
-          <label class="fld">Spazio libero sul disco SSD/HDD (GB)<input type="number" id="ovStorage" class="input" min="0" step="10" placeholder="es. 250"></label>
-          <div class="row gap"><button class="btn primary" id="btnApplyOv">Applica e ricalcola i giochi</button><button class="btn ghost" id="btnResetOv">Usa solo rilevamento</button></div>
-          <p class="muted small" id="ovStatus"></p>
-          <h4 class="mini-h">Configurazioni salvate</h4>
-          <p class="muted small">Salva la configurazione attuale con un nome (PC casa, portatile…) per ritrovarla e confrontare i giochi tra i tuoi PC nella sezione accanto.</p>
-          <div class="row gap"><input id="pfName" class="input" style="flex:1;min-width:170px" placeholder="Nome configurazione (es. PC casa)"><button class="btn primary sm" id="btnSaveProfile">Salva attuale</button></div>
-        </div>
-
-        <div class="panel">
-          <h3>Compatibilità in sintesi</h3>
-          <div class="compat-summary" id="compatSummary"></div>
-          <h4 class="mini-h">Confronto tra le tue configurazioni</h4>
-          <div class="compat-summary" id="pcCompare"></div>
-          <h4 class="mini-h">I più pesanti della tua libreria</h4><div id="pcHeaviest"></div>
-          <h4 class="mini-h">I più leggeri — girano ovunque</h4><div id="pcLightest"></div>
-        </div>
-      </div>
-      <div class="panel note-panel">
-        <h3>Cosa può e cosa non può rilevare un sito web</h3>
-        <div class="note-cols">
-          <div><b class="ok-t">✓ Rilevabile in automatico</b><ul><li>Modello GPU (WebGL) e relativa fascia di potenza</li><li>Core logici CPU, RAM approssimativa, sistema operativo</li><li>Risoluzione, refresh stimato, spazio quota browser</li></ul></div>
-          <div><b class="warn-t">Dicci tu il modello esatto</b><ul><li>Modello preciso di CPU (i5/Ryzen 5…): i browser lo nascondono</li><li>RAM oltre 8 GB: Chrome la limita per privacy</li><li>VRAM e disco libero reale: usa i selettori qui sopra</li></ul></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- =============== FREE-TO-PLAY =============== -->
-    <section class="view" id="view-f2p">
-      <div class="page-head">
-        <div><p class="kicker">GIOCHI GRATUISCI · EPIC + STEAM</p><h1>Gioca <span class="grad-text">senza pagare</span></h1>
-        <p class="muted">Una selezione di titoli gratuiti o free-to-play, con requisiti, trailer/screenshot e confronto con le tue specifiche. Aggiungili alla libreria e verifica subito se ci stanno.</p></div>
-      </div>
-      <div class="stats">
-        <article class="stat c-green"><span class="stat-ic">🆓</span><div><b id="f2pTotal">0</b><p>Titoli free-to-play</p></div></article>
-        <article class="stat c-cyan"><span class="stat-ic">★</span><div><b id="f2pMine">0</b><p>Nella tua libreria</p></div></article>
-        <article class="stat c-lime"><span class="stat-ic">▶</span><div><b id="f2pPlay">0</b><p>Ottimali o giocabili</p></div></article>
-        <article class="stat c-violet"><span class="stat-ic">⭱</span><div><b id="f2pSize">0 GB</b><p>Spazio totale stimato</p></div></article>
-      </div>
-      <div class="panel" id="liveFreePanel" style="margin-bottom:18px">
-        <div class="row gap" style="align-items:center;flex-wrap:wrap">
-          <h3 style="margin:0">🆓 Gratis ora — dal vivo</h3>
-          <button class="btn primary sm" id="btnRefreshLiveFree">🔄 Aggiorna gratis</button>
-          <label class="check" style="margin:0"><input type="checkbox" id="chkLiveDemos"> Includi le demo gratuite</label>
-          <span class="muted small" id="liveFreeUpdated">Si carica aprendo questa sezione (serve <code>python server.py</code> attivo).</span>
-        </div>
-        <h4 class="mini-h">Gratis su Epic — riscatta prima che scada</h4>
-        <div class="grid cards" id="liveEpicGrid"></div>
-        <h4 class="mini-h">Gratis su Steam — nuovi rilasci e titoli in tendenza</h4>
-        <p class="muted small">Le demo sono nascoste: spunta “Includi le demo” per vederle. Steam non dice quando un gioco è diventato gratis, mostra i gratuiti disponibili con data di uscita.</p>
-        <div class="grid cards" id="liveSteamGrid"></div>
-      </div>
-      <p class="result-line" id="f2pResultLine"></p>
-      <div class="grid cards" id="f2pGrid"></div>
-    </section>
-
-    <!-- =============== IMPORT =============== -->
-    <section class="view" id="view-import">
-      <div class="page-head"><div><p class="kicker">PORTA QUI TUTTI I TUOI GIOCHI EPIC O STEAM</p><h1>Importa la <span class="grad-text">tua libreria</span></h1>
-      <p class="muted">Epic non offre a siti terzi un’API per leggere la libreria personale: per questo SHOWDOWN importa i dati che hai già tu — i manifesti dei giochi <b>installati</b> sul PC, oppure l’elenco della tua <b>intera libreria</b> letto dalla pagina epicgames.com/library nel tuo browser (metodo sotto, senza app di terze parti). Per Steam la scansione locale legge le cache del client loggato (manifesti + <code>localconfig.vdf</code> + locandine), quindi trova tutti i giochi posseduti, anche non installati.</p></div></div>
-
-      <div class="import-steps">
-        <article class="step-card s2">
-          <div class="step-num">1</div><h3>Scansiona il PC o importa i manifesti</h3>
-          <p class="muted small">Su Windows apri questa cartella in Esplora file, seleziona <b>tutti i file</b> e trascinali qui (o usa il pulsante e scegli la cartella):</p>
-          <code class="path">C:\ProgramData\Epic\EpicGamesLauncher\Data\Manifests</code>
-          <p class="muted small">Su Linux (Legendary/Heroic): <code>~/.config/legendary/manifests</code> · Epic/GOG via Heroic: <code>~/.config/heroic/</code></p>
-          <button class="btn primary block" id="btnLocalScan">⚡ Scansiona automaticamente il mio PC</button>
-          <p class="muted small">Solo in locale, con il sito aperto via <code>python server.py</code>: il server legge da solo i manifesti Epic/Legendary/Heroic sul tuo disco e, se hai fatto login nel nuovo Launcher Epic v2, anche la <b>cache della tua libreria posseduta</b> (<code>com.epicgames.eglv2</code>). Se apri il file senza server, questa scansione non è disponibile: usa trascinamento o picker qui sotto (stesso contenuto).</p>
-          <div class="row gap" style="margin-top:8px">
-            <button class="btn ghost" id="btnSyncLib">🔄 Aggiorna da Launcher (sync)</button>
-            <button class="btn ghost" id="btnEnrichSteam">🖼️ Copertine e requisiti da Steam</button>
-          </div>
-          <p class="muted small">Sync: rilegge la cache del Launcher, aggiunge i giochi nuovi e rimuove quelli non più posseduti. Steam: per i personalizzati cerca copertina e requisiti veri (match esatto per titolo) — niente più “SPEC DA VERIFICARE” per quei giochi.</p>
-          <div class="row gap" style="margin-top:8px;align-items:center">
-            <label class="muted small" for="bulkPreset">Fascia per i senza-dati:</label>
-            <select id="bulkPreset" class="select"><option value="leggero">Leggero</option><option value="medio" selected>Medio</option><option value="impegnante">Impegnante</option><option value="ultra">Ultra</option></select>
-            <button class="btn ghost sm" id="btnBulkPreset">Applica a tutti i senza-dati</button>
-          </div>
-          <div class="dropzone" id="dropFolder">
-            <b>⬇ Trascina qui i file .item</b><span class="muted small">oppure</span>
-            <label class="btn ghost sm">Scegli la cartella Manifests<input type="file" id="inputFolder" webkitdirectory multiple hidden></label>
-          </div>
-        </article>
-
-        <article class="step-card s3">
-          <div class="step-num">2</div><h3>Oppure incolla / carica un elenco</h3>
-          <p class="muted small">Un gioco per riga, un .txt/.csv/.json, oppure la pagina “Transazioni” salvata dal browser: li riconosciamo e li combiniamo col catalogo.</p>
-          <textarea id="pasteList" class="textarea" rows="6" placeholder="Grand Theft Auto V&#10;Cyberpunk 2077&#10;The Witcher 3: Wild Hunt&#10;Rocket League&#10;…"></textarea>
-          <label class="check"><input type="checkbox" id="chkCustom" checked> Aggiungi anche giochi fuori catalogo come “personalizzati” (potrai impostarne i requisiti)</label>
-          <div class="row gap"><button class="btn primary" id="btnImportPaste">Importa elenco</button>
-          <label class="btn ghost">Carica file<input type="file" id="inputFile" accept=".json,.txt,.csv,.html,.htm,.item" multiple hidden></label></div>
-        </article>
-
-        <article class="step-card s4">
-          <div class="step-num">3</div><h3>Libreria Steam completa dal client loggato (anche non installati)</h3>
-          <p class="muted small">Come per Epic (cache del Launcher v2), con <code>server.py</code> attivo la scansione legge le <b>cache locali del client Steam già loggato</b> su questo PC: i manifesti <code>appmanifest_*.acf</code> (che dicono anche quali sono <b>installati</b>, <code>StateFlags</code> bit 4), la sezione <code>apps</code> di <code>userdata/&lt;account&gt;/config/localconfig.vdf</code> e le locandine in <code>appcache/librarycache/</code>. Risultato: <b>tutti i giochi posseduti dall’account loggato, anche quelli mai installati qui</b> — nessuna password e nessuna API Key. Se un gioco appena comprato non compare ancora, apri una volta la Libreria in Steam (lascia che il client scarichi la sua cache) e riprova.</p>
-          <button class="btn primary block" id="btnSteamScan">🖥️ Scansiona libreria Steam</button>
-          <div class="row gap" style="margin-top:8px;align-items:center">
-            <button class="btn ghost" id="btnSyncSteam">🔄 Aggiorna libreria da Steam</button>
-            <label class="btn ghost sm">📁 Scegli manifesti .acf<input type="file" id="inputSteamFiles" accept=".acf" multiple hidden></label>
-          </div>
-          <p id="steamStatus" class="muted small">Serve <code>python server.py</code> attivo e Steam installato con il tuo account loggato almeno una volta su questo PC (come per la cache Epic: se il client non ha mai scaricato la libreria, aprila una volta in Steam e riprova). I giochi marcati installati sono quelli con manifesto <code>Fully Installed</code>; gli altri sono posseduti ma non installati.</p>
-        </article>
-
-        <article class="step-card s5">
-          <div class="step-num">4</div><h3>Alternativa se la scansione locale non basta</h3>
-          <p class="muted small">La scansione del passo 3 trova i giochi presenti nelle cache del client loggato su questo PC. Se ti manca qualcosa (es. Steam mai aperto qui), usa uno di questi due metodi, senza mai inviare password:</p>
-          <div class="row gap" style="margin-top:8px">
-            <button class="btn primary" id="btnCopySteamLibSnippet">📋 Copia lo script per la libreria Steam</button>
-            <label class="btn ghost">📁 Carica steam-libreria.txt<input type="file" id="inputSteamLib" accept=".txt,.json" multiple hidden></label>
-          </div>
-          <details><summary class="muted small">Mostra/nascondi lo script Steam</summary><textarea id="steamLibSnippetBox" class="textarea" rows="8" readonly></textarea></details>
-          <ol class="muted small">
-            <li>Apri <a href="https://store.steampowered.com/account/licenses/" target="_blank" rel="noopener">store.steampowered.com/account/licenses/</a> (o la pagina Libreria) mentre sei loggato.</li>
-            <li>Copia lo script, apri la Console del browser (<code>F12</code> → Console), incolla e premi Invio. Se Chrome/Edge chiede conferma, scrivi <code>allow pasting</code> e Invio, poi incolla di nuovo. Lo script scorre la pagina, raccoglie AppID e titoli e scarica <code>steam-libreria.txt</code>.</li>
-            <li>Trascina quel file qui sotto (o usalo col picker): SHOWDOWN riconosce i giochi del catalogo e crea i personalizzati <b>con l’AppID Steam</b>, così poi puoi recuperare copertine e requisiti veri. Pacchetti e promozioni della pagina licenze vengono inclusi come personalizzati (o come il gioco del pacchetto se il link è l’app): se un pacchetto contiene più giochi, aggiungi anche i singoli.</li>
-          </ol>
-          <p class="muted small">Alternativa API ufficiale: serve lo SteamID64 (17 numeri) e una Steam Web API Key da <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noopener">steamcommunity.com/dev/apikey</a>, con profilo e dettagli dei giochi pubblici. La chiave è usata solo per questa richiesta e non viene salvata.</p>
-          <div class="row gap" style="margin-top:8px">
-            <input id="inputSteamId" class="input" placeholder="SteamID64 (17 numeri)" style="flex:1;min-width:220px">
-            <input id="inputSteamKey" type="password" class="input" placeholder="Steam Web API Key" style="flex:1;min-width:220px">
-            <button class="btn ghost" id="btnFetchSteamOwned">Importa tutta la libreria</button>
-          </div>
-          <p id="steamApiStatus" class="muted small">Nessuna password o chiave viene conservata: il server usa la chiave solo per chiamare l’API Steam e la risposta arriva al browser.</p>
-          <p id="steamFullStatus" class="muted small"></p>
-        </article>
-      </div>
-
-      <div class="panel" id="libSnippetPanel">
-        <h3>Intera libreria dal browser — senza app e senza installare nulla</h3>
-        <p class="muted small">La pagina della <b>tua</b> libreria su epicgames.com (dove sei già loggato) mostra tutti i giochi posseduti, anche quelli mai installati. Lo script qui sotto gira solo in quella pagina, nel tuo browser: scorre la libreria, raccoglie i titoli e scarica <code>epic-libreria.txt</code>. Nessuna password o cookie viene letto o inviato a SHOWDOWN: qui importi solo quel file di testo.</p>
-        <ol class="muted small">
-          <li>Apri <a href="https://www.epicgames.com/library" target="_blank" rel="noopener">epicgames.com/library</a> ed entra con il tuo account Epic.</li>
-          <li>Copia lo script col pulsante, apri la Console del browser (<code>F12</code> → scheda <b>Console</b>), incolla e premi Invio. Se Chrome/Edge chiede conferma per incollare, scrivi <code>allow pasting</code> e Invio, poi incolla di nuovo. Lascia la scheda aperta finché lo script finisce: scaricherà <code>epic-libreria.txt</code>.</li>
-          <li>Trascina quel file qui sotto (o incollane il contenuto nel riquadro “elenco”): SHOWDOWN riconosce i giochi del catalogo e aggiunge gli altri come personalizzati.</li>
-        </ol>
-        <button class="btn primary" id="btnCopyLibSnippet">📋 Copia lo script per la libreria</button>
-        <details><summary class="muted small">Mostra/nascondi lo script (puoi copiarlo anche da qui)</summary><textarea id="libSnippetBox" class="textarea" rows="8" readonly></textarea></details>
-        <p class="muted small">Alternativa senza script: nella pagina della libreria scorri fino in fondo per caricare tutto, poi <code>Ctrl+S</code> per salvare la pagina e trascina il file <code>.html</code> qui sotto.</p>
-      </div>
-
-      <div class="dropzone big" id="dropAnywhere">
-        <div class="dz-icon">⬆</div><b>Trascina qui qualsiasi file della tua libreria</b>
-        <span class="muted">.item · .json · .txt · .csv · .html — li analizziamo subito, senza caricarli su alcun server</span>
-      </div>
-
-      <div class="panel" id="importReportPanel" hidden><h3>Esito importazione</h3><div id="importReport"></div></div>
-
-      <div class="panel-grid">
-        <div class="panel"><h3>Hai già Legendary o Heroic?</h3><p class="muted small">Esporta la libreria e importa il JSON: con Legendary <code>legendary list-games</code>, da Heroic usa “Esporta libreria”. Sono supportati anche gli <code>installed.json</code>.</p></div>
-        <div class="panel"><h3>Gestione libreria</h3><p class="muted small">La libreria salvata resta nel browser (localStorage): parte vuota e si riempie solo con i tuoi giochi importati o aggiunti dal catalogo.</p>
-        <div class="row gap"><button class="btn danger-ghost" id="btnClearLib">Svuota libreria</button><button class="btn ghost" id="btnBackupLib">💾 Esporta backup (.json)</button><label class="btn ghost">Ripristina backup<input type="file" id="inputRestore" accept=".json,application/json" hidden></label></div></div>
-      </div>
-    </section>
-
-    <footer class="foot">
-      <span><b>SHOWDOWN</b> — progetto fan-made, non affiliato a Epic Games o Steam. Requisiti: schede minime/consigliate pubbliche dei publisher. Trailer e screenshot: feed pubblici Steam/Epic/YouTube del rispettivo publisher.</span>
-      <span>“Giocabile / non compatibile” è una stima tecnica basata sulle tue spec: driver aggiornati e SSD migliorano sempre l’esperienza.</span>
-      <span>© 2026 Alex Mirici — Web Developer · Licenza MIT</span>
-    </footer>
-  </main>
-</div>
-
-<!-- DETAIL MODAL -->
-<div class="modal-wrap" id="detailModal" hidden>
-  <div class="modal-backdrop" data-close-detail></div>
-  <div class="modal detail" role="dialog" aria-label="Scheda gioco">
-    <button class="modal-x" data-close-detail aria-label="Chiudi">✕</button>
-    <div id="detailContent"></div>
+    <img class="banner" src="assets/images/banner.png" alt="SHOWDOWN — banner del progetto">
   </div>
-</div>
 
-<div class="lightbox" id="lightbox" hidden><button class="modal-x" id="lightboxX" aria-label="Chiudi immagine">✕</button><img id="lightboxImg" alt="Screenshot ingrandito"></div>
-<div id="printArea" aria-hidden="true"></div>
-<div id="toasts" aria-live="polite"></div>
+  <div class="stats">
+    <div class="stat"><b>49</b><span>TITOLI NEL CATALOGO</span></div>
+    <div class="stat"><b>4</b><span>VERDETTI DI COMPATIBILITÀ</span></div>
+    <div class="stat"><b>100%</b><span>PRIVACY · DATI IN LOCALE</span></div>
+    <div class="stat"><b>MIT</b><span>OPEN SOURCE</span></div>
+  </div>
 
-<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>
-<script src="assets/js/data.js"></script>
-<script src="assets/js/app.js"></script>
+  <section id="come-funziona">
+    <p class="kicker">IN TRE PASSAGGI</p>
+    <h2>Come <span class="grad">funziona</span></h2>
+    <p class="sub">Nessun login Epic/Steam serve per il flusso principale: i giochi arrivano dai file del Launcher o da una tua richiesta esplicita (script Steam sulla pagina licenze o Web API Key non salvata).</p>
+    <div class="grid3">
+      <article class="card"><div class="step-num">01</div><h3>Rileva il tuo PC</h3><p>SHOWDOWN identifica GPU, CPU, RAM e spazio del tuo sistema e li confronta in tempo reale con i requisiti di ogni gioco: ottimale, giocabile, con compromessi o non compatibile.</p></article>
+      <article class="card"><div class="step-num">02</div><h3>Importa Epic/Steam</h3><p>Con la scansione locale o la cartella dei manifesti del Launcher la libreria vera entra in SHOWDOWN con un clic. Per Steam puoi anche esportare <b>tutta</b> la libreria posseduta (anche non installata) con lo script della pagina licenze o con la Web API ufficiale, conservando gli AppID per copertine e requisiti.</p></article>
+      <article class="card"><div class="step-num">03</div><h3>Guarda prima di installare</h3><p>Ogni scheda mostra trailer ufficiale, galleria di screenshot, caratteristiche del gameplay e la tabella requisiti minimi vs consigliati vs il tuo PC.</p></article>
+    </div>
+  </section>
+
+  <section id="funzionalita">
+    <p class="kicker">IL LAUNCHER</p>
+    <h2>Funzionalità <span class="grad">principali</span></h2>
+    <div class="grid3">
+      <article class="card"><div class="ic">⬢</div><h3>Compatibilità PC in tempo reale</h3><p>GPU classificata su 60+ modelli, confronto voce per voce minimi/consigliati/tuo PC e stima degli FPS, aggiornati a ogni cambio di configurazione.</p></article>
+      <article class="card"><div class="ic">⟳</div><h3>Promemoria update</h3><p>Segna quando hai ricontrollato un gioco: il filtro “Da ricontrollare” raccoglie i titoli mai verificati o con controllo più vecchio di 30 giorni.</p></article>
+      <article class="card"><div class="ic">▦</div><h3>Più PC a confronto</h3><p>Salva configurazioni con nome — “PC casa”, “Portatile” — e confronta in un attimo quanti giochi girano su ciascuna, poi applicale con un clic.</p></article>
+      <article class="card"><div class="ic">▶</div><h3>Trailer e feed Steam</h3><p>I trailer dei 38 titoli Epic sono verificati uno a uno sui canali ufficiali; i nuovi titoli Steam usano il feed locale o la pagina del negozio. Guarda trailer, screenshot e requisiti dentro la scheda.</p></article>
+      <article class="card"><div class="ic">⭱</div><h3>Export della libreria</h3><p>Esporta la vista corrente in CSV per Excel o in PDF stampabile, con verdetti, FPS stimati e data dell’ultimo controllo per ogni gioco.</p></article>
+      <article class="card"><div class="ic">⌁</div><h3>Privacy by design</h3><p>Nessun account, nessuna password Epic/Steam, nessun tracciamento: libreria, preferiti e configurazioni restano solo nel browser del tuo PC.</p></article>
+    </div>
+
+    <div class="grid3" style="margin-top:18px">
+      <article class="card"><div class="ic">🆓</div><h3>Free-to-play</h3><p>Una sezione dedicata ai giochi gratuiti o free-to-play, con contatori di quelli nella libreria e quelli ottimali/giocabili sul tuo PC.</p></article>
+      <article class="card"><div class="ic">✨</div><h3>Nuove gratis</h3><p>Feed Steam + Epic con gratuiti/trending e promo/vault, date, verdetti e pulsante per aggiungere ogni gioco alla libreria. Cache di 20 minuti sul server locale.</p></article>
+      <article class="card"><div class="ic">♠</div><h3>Libreria Steam completa</h3><p>Manifesti per i giochi installati; script <code>AppID|Titolo</code> dalla pagina licenze o Web API ufficiale (SteamID64 + Key non salvata) per anche i non installati. Pacchetti, promozioni e bundle vengono importati come voci personalizzate (o come il gioco del pacchetto): se un pacchetto contiene più giochi, aggiungi i singoli.</p></article>
+    </div>
+  </section>
+
+  <section id="screenshot">
+    <p class="kicker">DALLA REALTÀ</p>
+    <h2>Screenshot <span class="grad">del launcher</span></h2>
+    <div class="grid2">
+      <div><a class="shot" href="assets/screenshots/home.png" target="_blank"><img src="assets/screenshots/home.png" alt="SHOWDOWN — Home con giochi in evidenza e statistiche"></a><p class="figcap">Home — collezione, statistiche e giochi pronti</p></div>
+      <div><a class="shot" href="assets/screenshots/library.png" target="_blank"><img src="assets/screenshots/library.png" alt="SHOWDOWN — Libreria con verdetti di compatibilità"></a><p class="figcap">Libreria — verdetti e spazio disco a colpo d’occhio</p></div>
+      <div><a class="shot" href="assets/screenshots/detail.png" target="_blank"><img src="assets/screenshots/detail.png" alt="SHOWDOWN — Scheda gioco con trailer"></a><p class="figcap">Scheda gioco — trailer ufficiale e galleria</p></div>
+      <div><a class="shot" href="assets/screenshots/pc.png" target="_blank"><img src="assets/screenshots/pc.png" alt="SHOWDOWN — Sezione Il mio PC"></a><p class="figcap">Il mio PC — spec rilevate e confronto configurazioni</p></div>
+    </div>
+  </section>
+
+  <div class="cta">
+    <h2>Pronto a vedere <span class="grad">i tuoi giochi</span>?</h2>
+    <p>Avvia SHOWDOWN in locale sul tuo PC: il server incluso serve il launcher, collega il feed dei trailer e quello “Nuove gratis” Steam/Epic, trova da solo i manifesti Epic/Steam sul tuo disco e legge la libreria Steam dei giochi installati. Per la libreria Steam completa usa lo script o la Web API ufficiale dal passo 4 di Importa.</p>
+    <div><span class="codechip">python server.py</span></div>
+    <p class="small" style="color:var(--muted);font-size:.88rem;margin-top:10px">Poi apri <b style="color:#fff">http://127.0.0.1:8765/</b> nel browser.</p>
+    <a class="btn primary" href="app.html">Apri SHOWDOWN</a>
+  </div>
+</main>
+
+<footer><div class="wrap">
+  <p><b style="color:#fff">SHOWDOWN</b> — Epic/Steam Vault · PC Check · Progetto fan-made, non affiliato a Epic Games. Marchi e contenuti multimediali appartengono ai rispettivi proprietari.</p>
+  <p>© 2026 Alex Mirici — Web Developer · Licenza MIT · <a href="https://github.com/jeaders/Showdown-Epic-Vault/blob/main/README.md" target="_blank" rel="noopener">README del progetto</a></p>
+</div></footer>
 </body>
 </html>
