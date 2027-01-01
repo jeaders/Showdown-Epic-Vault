@@ -155,6 +155,7 @@
       </div>
       <div class="toolbar"><div class="chips" id="catFilters"></div>
         <select id="catSort" class="select"><option value="pop">Più popolari</option><option value="name">Nome A–Z</option><option value="ease">Compatibilità PC</option><option value="size">Dimensioni</option></select>
+        <button class="btn ghost sm" id="btnRefreshCatalog" title="Riscarica requisiti e dimensioni per i giochi del catalogo con ID Steam e applicali solo dopo l’anteprima">↻ Aggiorna schede catalogo (con anteprima)</button>
       </div>
       <p class="result-line" id="catResultLine"></p>
       <div class="grid cards" id="catalogGrid"></div>
@@ -335,7 +336,7 @@
       <div class="panel-grid">
         <div class="panel"><h3>Hai già Legendary o Heroic?</h3><p class="muted small">Esporta la libreria e importa il JSON: con Legendary <code>legendary list-games</code>, da Heroic usa “Esporta libreria”. Sono supportati anche gli <code>installed.json</code>.</p></div>
         <div class="panel"><h3>Gestione libreria</h3><p class="muted small">La libreria salvata resta nel browser (localStorage): parte vuota e si riempie solo con i tuoi giochi importati o aggiunti dal catalogo.</p>
-        <div class="row gap"><button class="btn danger-ghost" id="btnClearLib">Svuota libreria</button><button class="btn ghost" id="btnBackupLib">💾 Esporta backup (.json)</button><label class="btn ghost">Ripristina backup<input type="file" id="inputRestore" accept=".json,application/json" hidden></label></div></div>
+        <div class="row gap"><button class="btn ghost" id="btnDedupeLib" title="Trova e unisci giochi duplicati per ID, AppID Steam o titolo (con anteprima e copia di ripristino)">🧹 Trova / elimina duplicati</button><button class="btn danger-ghost" id="btnClearLib">Svuota libreria</button><button class="btn ghost" id="btnBackupLib">💾 Esporta backup (.json)</button><label class="btn ghost">Ripristina backup<input type="file" id="inputRestore" accept=".json,application/json" hidden></label></div></div>
       </div>
     </section>
 

@@ -13,8 +13,13 @@ Poi apri http://127.0.0.1:8765/
 Nessun dato dell'utente lascia il PC: le uniche richieste esterne sono
 pubbliche (feed Steam/Epic) oppure la Web API Steam inviata dall'utente per
 leggere la sua libreria, senza salvare la chiave su disco."""
-import sys, os, glob, json, html, re, time, urllib.request, urllib.parse, platform, shutil
+import sys, os, glob, json, html, re, time, struct, gzip, threading, urllib.request, urllib.parse, urllib.error, platform, shutil
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+# Cache dei nomi Steam (popolata in parallelo da piu' richieste): protetta da lock
+# perche' il server e' multi-thread (ThreadingHTTPServer).
+_batch_name_cache = {}
+_batch_name_lock = threading.Lock()
 
 def _extract_titles(obj, out, depth=0):
     if depth > 6:
@@ -185,7 +190,20 @@ def steam_roots():
     if extra: roots += [d for d in extra.split(os.pathsep) if d]
     return list(dict.fromkeys(roots))
 
-STEAM_SKIP_APPIDS = {"228980"}  # Steamworks Common Redistributables: non e' un gioco
+STEAM_SKIP_APPIDS = {
+    "228980",   # Steamworks Common Redistributables
+    "7",        # Steam Client
+    "760",      # Steam Screenshots
+    "764",      # Steam Cloud - User Logs
+    "770",      # Steam Cloud - Internal
+    "1007",     # Steamworks SDK Redistributable
+    "413080",   # Steam Controller Configs - Desktop
+    "443510",   # Guide Button Chord
+}
+STEAM_NON_GAME_TYPES = {
+    "tool", "config", "dlc", "demo", "beta", "application",
+    "music", "video", "series", "episode", "comic", "hardware", "mod",
+}
 STEAMID64_BASE = 76561197960265728
 
 def _steam_login_account(roots):
@@ -244,18 +262,17 @@ def _steam_names_batch(appids):
     """Nomi via appdetails pubblico (una richiesta per AppID, in parallelo:
     l'endpoint con piu' AppID insieme risponde 400), memorizzati in cache per
     la vita del server. Restituisce solo i nomi trovati."""
-    cache = scan_steam_library.__dict__.setdefault("_batch_name_cache", {})
-    missing = [a for a in appids if a not in cache]
+    with _batch_name_lock:
+        missing = [a for a in appids if a not in _batch_name_cache]
     def fetch_one(aid):
         try:
             url = ("https://store.steampowered.com/api/appdetails?appids=" + aid
-                   + "&filters=basic&cc=US&l=en")
+                   + "&filters=basic&cc=US&l=english")
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 SHOWDOWN/1.0"})
             with urllib.request.urlopen(req, timeout=15) as resp:
                 raw = resp.read()
             if raw[:2] == b"\x1f\x8b":  # Steam risponde gzip anche senza Accept-Encoding
-                import gzip as _gzip
-                raw = _gzip.decompress(raw)
+                raw = gzip.decompress(raw)
             payload = json.loads(raw.decode("utf-8", "ignore"))
             entry = payload.get(aid) or {}
             if isinstance(entry, dict) and entry.get("success"):
@@ -269,15 +286,154 @@ def _steam_names_batch(appids):
         try:
             from concurrent.futures import ThreadPoolExecutor
             with ThreadPoolExecutor(max_workers=8) as ex:
-                for aid, name in ex.map(fetch_one, missing):
-                    if name:
-                        cache[aid] = name
+                found = [(aid, name) for aid, name in ex.map(fetch_one, missing) if name]
         except Exception:
-            for aid in missing:
-                _, name = fetch_one(aid)
+            found = [(aid, name) for aid, name in (fetch_one(a) for a in missing) if name]
+        with _batch_name_lock:
+            _batch_name_cache.update(found)
+    with _batch_name_lock:
+        return {a: _batch_name_cache[a] for a in appids if a in _batch_name_cache}
+
+
+def _kv_strtable_parse(data, pos, strs):
+    """Parser KV binario per gli shard moderni appcache/appinfo/appinfo_*.vdf
+    (magic *DV\\x07 con tabella stringhe per le chiavi)."""
+    out = {}
+    n = len(data)
+    while pos < n:
+        t = data[pos]
+        pos += 1
+        if t == 8:
+            return out, pos
+        if pos + 4 > n:
+            break
+        ki = struct.unpack_from("<I", data, pos)[0]
+        pos += 4
+        key = strs[ki] if ki < len(strs) else None
+        if t == 0:
+            val, pos = _kv_strtable_parse(data, pos, strs)
+        elif t == 1:
+            end = data.find(b"\x00", pos)
+            if end < 0:
+                break
+            val = data[pos:end].decode("utf-8", "ignore")
+            pos = end + 1
+        elif t == 2:
+            if pos + 4 > n:
+                break
+            val = struct.unpack_from("<i", data, pos)[0]
+            pos += 4
+        elif t == 3:
+            if pos + 4 > n:
+                break
+            val = struct.unpack_from("<f", data, pos)[0]
+            pos += 4
+        elif t == 7:
+            if pos + 8 > n:
+                break
+            val = struct.unpack_from("<Q", data, pos)[0]
+            pos += 8
+        elif t == 10:
+            if pos + 8 > n:
+                break
+            val = struct.unpack_from("<q", data, pos)[0]
+            pos += 8
+        else:
+            break
+        if key is not None:
+            out[key] = val
+    return out, pos
+
+
+def _appinfo_shard_names_types(appinfo_dir, wanted=None):
+    """Legge nomi e tipi dagli shard moderni appcache/appinfo/appinfo_*.vdf."""
+    out = {}
+    if not os.path.isdir(appinfo_dir):
+        return out
+    for fp in sorted(glob.glob(os.path.join(appinfo_dir, "appinfo_*.vdf"))):
+        try:
+            data = open(fp, "rb").read()
+            if len(data) < 44 or data[:4] != b"*DV\x07":
+                continue
+            _magic, _univ, _bucket, _ver, ec, entries_bytes, str_cnt, str_bytes, _kv_bytes = struct.unpack_from("<9I", data, 0)
+            str_start = 44 + entries_bytes
+            kv_base = str_start + str_bytes
+            if kv_base > len(data) or ec <= 0 or ec > 10000:
+                continue
+            pos = str_start
+            strs = []
+            for _ in range(str_cnt):
+                end = data.find(b"\x00", pos)
+                if end < 0:
+                    break
+                strs.append(data[pos:end].decode("utf-8", "ignore"))
+                pos = end + 1
+            cur = kv_base
+            for _ in range(ec):
+                kv_pos = cur + 20  # hash SHA-1 di 20 byte prima del blocco KV
+                if kv_pos >= len(data) or data[kv_pos] != 0:
+                    break
+                kv, end_pos = _kv_strtable_parse(data, kv_pos, strs)
+                ai = kv.get("appinfo") if isinstance(kv, dict) else None
+                if isinstance(ai, dict) and ai.get("appid") is not None:
+                    aid = str(ai["appid"])
+                    if wanted is None or aid in wanted:
+                        c = ai.get("common") or {}
+                        name = c.get("name")
+                        typ = c.get("type")
+                        if name or typ:
+                            out[aid] = {
+                                "name": str(name).strip() if name else None,
+                                "type": str(typ).strip() if typ else None,
+                            }
+                cur = end_pos
+        except Exception:
+            continue
+    return out
+
+
+def _appinfo_names_types(path, wanted):
+    """Nomi e tipi (game/demo/tool/dlc...) degli AppID richiesti, letti in
+    sequenza dal KV binario di appcache/appinfo.vdf del client locale:
+    nella voce di ogni app il blocco common contiene name (e subito dopo
+    di solito type), preceduto dall'int32 'appid'. Restituisce
+    {appid: {"name":..., "type":...}} solo per gli AppID in wanted."""
+    out = {}
+    if not wanted:
+        return out
+    try:
+        if os.path.getsize(path) > 400_000_000:
+            return out
+        with open(path, "rb") as f:
+            data = f.read()
+    except Exception:
+        return out
+    token_re = re.compile(
+        rb"\x02appid\x00(....)"
+        rb"|\x01common\x00\x01name\x00([^\x00]+)\x00(?:\x01type\x00([^\x00]+)\x00)?"
+        rb"|\x01type\x00([^\x00]+)\x00", re.S)
+    current = None
+    last_name_appid = None
+    last_name_end = -1
+    for m in token_re.finditer(data):
+        if m.group(1) is not None:
+            current = str(struct.unpack("<I", m.group(1))[0])
+            last_name_appid = None
+        elif m.group(2) is not None:
+            if current in wanted and current not in out:
+                name = m.group(2).decode("utf-8", "ignore").strip()
                 if name:
-                    cache[aid] = name
-    return {a: cache[a] for a in appids if a in cache}
+                    typ = m.group(3).decode("utf-8", "ignore").strip() if m.group(3) else None
+                    out[current] = {"name": name, "type": typ or None}
+                    last_name_appid = current
+                    last_name_end = m.end()
+        elif m.group(4) is not None:
+            # type subito dopo il name dell'app corrente (stesso blocco common)
+            if last_name_appid and last_name_appid == current and m.start() - last_name_end < 512:
+                entry = out.get(current)
+                if entry and not entry.get("type"):
+                    entry["type"] = m.group(4).decode("utf-8", "ignore").strip() or None
+    return out
 
 def scan_steam_library(resolve_names=True):
     """Legge la libreria Steam posseduta dalle cache locali del client loggato,
@@ -293,14 +449,14 @@ def scan_steam_library(resolve_names=True):
     roots = steam_roots()
     _, account32 = _steam_login_account(roots)
     by_id = {}
-    def note(appid, source, name=None, installed=False, stateflags=0, file=None):
+    def note(appid, source, name=None, installed=False, stateflags=0, file=None, size_gb=None):
         appid = str(appid or "")
         if not appid.isdigit() or appid in STEAM_SKIP_APPIDS:
             return
         a = by_id.get(appid)
         if a is None:
             a = {"appid": appid, "name": None, "stateflags": 0, "installed": False,
-                 "sources": [], "file": None}
+                 "sources": [], "file": None, "sizeGB": None, "type": None}
             by_id[appid] = a
         if source not in a["sources"]:
             a["sources"].append(source)
@@ -311,13 +467,20 @@ def scan_steam_library(resolve_names=True):
             a["stateflags"] = stateflags
         if file and not a["file"]:
             a["file"] = file
+        if size_gb and not a.get("sizeGB"):
+            a["sizeGB"] = size_gb
     # 1) manifesti: installati (e quelli solo scaricati/rimossi di recente)
     manifest_paths = set()
     for root in roots:
         if not os.path.isdir(root):
             continue
-        lf = os.path.join(root, "libraryfolders.vdf")
-        if os.path.isfile(lf):
+        lf_cands = (
+            os.path.join(root, "steamapps", "libraryfolders.vdf"),
+            os.path.join(root, "libraryfolders.vdf"),
+        )
+        for lf in lf_cands:
+            if not os.path.isfile(lf):
+                continue
             try:
                 with open(lf, encoding="utf-8", errors="ignore") as f:
                     data = parse_vdf(f.read())
@@ -343,8 +506,10 @@ def scan_steam_library(resolve_names=True):
             stateflags = int(str(state.get("StateFlags") or state.get("stateflags") or "0"))
             installed = bool(stateflags & 4) and not bool(stateflags & (1 | 2048))
             name = state.get("name") if isinstance(state.get("name"), str) else None
+            raw_size = str(state.get("SizeOnDisk") or state.get("sizeOnDisk") or "")
+            size_gb = round(int(raw_size) / 1e9, 1) if raw_size.isdigit() and int(raw_size) > 0 else None
             note(appid, "manifest", name=name, installed=installed,
-                 stateflags=stateflags, file=os.path.basename(fp))
+                 stateflags=stateflags, file=os.path.basename(fp), size_gb=size_gb)
         except Exception:
             continue
     # 2) localconfig dell'account loggato (+ fallback: tutti gli userdata)
@@ -391,19 +556,63 @@ def scan_steam_library(resolve_names=True):
                 note(parts[-1], "stats")
     # nomi per gli AppID senza titolo dai manifesti (saltati nella scansione
     # leggera automatica all'avvio: li risolve la scansione manuale completa)
+    if resolve_names:
+        wanted = set(by_id.keys())
+        for root in roots:
+            # Formato legacy: singolo appcache/appinfo.vdf
+            for cand in (os.path.join(root, "appcache", "appinfo.vdf"),
+                         os.path.join(root, "Steam", "appcache", "appinfo.vdf")):
+                if os.path.isfile(cand):
+                    for aid, info in _appinfo_names_types(cand, wanted).items():
+                        if aid in by_id:
+                            if info.get("name") and not by_id[aid].get("name"):
+                                by_id[aid]["name"] = info["name"]
+                            if info.get("type") and not by_id[aid].get("type"):
+                                by_id[aid]["type"] = info["type"]
+            # Formato moderno Steam: shard appcache/appinfo/appinfo_*.vdf
+            for shard_dir in (os.path.join(root, "appcache", "appinfo"),
+                              os.path.join(root, "Steam", "appcache", "appinfo")):
+                if os.path.isdir(shard_dir):
+                    for aid, info in _appinfo_shard_names_types(shard_dir, wanted).items():
+                        if aid in by_id:
+                            if info.get("name") and not by_id[aid].get("name"):
+                                by_id[aid]["name"] = info["name"]
+                            if info.get("type") and not by_id[aid].get("type"):
+                                by_id[aid]["type"] = info["type"]
+        # Scarta voci che appinfo identifica come non-giochi (Tool/Config/DLC/Demo/Beta...)
+        # a meno che non siano installate tramite manifesto .acf.
+        # Scarta anche le voci solo-librarycache senza tipo "game" verificato:
+        # Steam scarica locandine anche per tool, config, runtime e pagine sfogliate.
+        filtered_out = []
+        for aid, v in list(by_id.items()):
+            typ = (v.get("type") or "").strip().lower()
+            only_lc = (v.get("sources") == ["librarycache"])
+            if not v.get("installed") and typ in STEAM_NON_GAME_TYPES:
+                filtered_out.append(aid)
+                continue
+            if only_lc and typ != "game":
+                filtered_out.append(aid)
+                continue
+        for aid in filtered_out:
+            by_id.pop(aid, None)
     unnamed = [a for a, v in by_id.items() if not v["name"]] if resolve_names else []
     if unnamed:
         for aid, nm in _steam_names_batch(unnamed).items():
             by_id[aid]["name"] = nm
+    for v in by_id.values():
+        v["probable"] = (v.get("sources") == ["librarycache"])
     apps = sorted(by_id.values(), key=lambda a: (a.get("name") or "~").lower())
     meta = {"owned": len(apps),
             "installed": sum(1 for a in apps if a["installed"]),
+            "installedGB": round(sum(a.get("sizeGB") or 0 for a in apps if a["installed"]), 1),
             "unnamed": sum(1 for a in apps if not a["name"]),
-            "account": account32,
+            "types": {},
             "sources": {}}
     for a in apps:
         for s in a["sources"]:
             meta["sources"][s] = meta["sources"].get(s, 0) + 1
+        if a.get("type"):
+            meta["types"][a["type"]] = meta["types"].get(a["type"], 0) + 1
     checked = []
     for root in roots:
         if os.path.isdir(root) and root not in checked:
@@ -426,8 +635,7 @@ def _fetch_public(url, timeout=20):
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         raw = resp.read()
     if raw[:2] == b"\x1f\x8b":
-        import gzip as _gzip
-        raw = _gzip.decompress(raw)
+        raw = gzip.decompress(raw)
     return raw.decode("utf-8", "replace")
 
 def parse_steam_free_page(doc):
@@ -680,6 +888,36 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if parsed.path == "/api/steam-cover":
+            qs = urllib.parse.parse_qs(parsed.query)
+            appid = (qs.get("appid") or [""])[0].strip()
+            if not appid.isdigit():
+                self.send_error(400, "appid non valido"); return
+            for root in steam_roots():
+                for base in (os.path.join(root, "appcache", "librarycache", appid),
+                             os.path.join(root, "Steam", "appcache", "librarycache", appid)):
+                    if not os.path.isdir(base):
+                        continue
+                    for fname in ("library_600x900.jpg", "library_capsule.jpg", "header.jpg"):
+                        fp = os.path.join(base, fname)
+                        if os.path.isfile(fp) and os.path.getsize(fp) > 500:
+                            try:
+                                with open(fp, "rb") as f:
+                                    body = f.read()
+                                self.send_response(200)
+                                self.send_header("Content-Type", "image/jpeg")
+                                self.send_header("Cache-Control", "public, max-age=86400")
+                                self.send_header("Content-Length", str(len(body)))
+                                self.end_headers()
+                                self.wfile.write(body)
+                                return
+                            except Exception:
+                                break
+            self.send_response(404)
+            self.send_header("Cache-Control", "public, max-age=3600")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if parsed.path == "/api/pcgw-req":
             qs = urllib.parse.parse_qs(parsed.query)
             title = (qs.get("title") or [""])[0].strip()[:120]
@@ -690,8 +928,13 @@ class Handler(SimpleHTTPRequestHandler):
                    "&prop=revisions&titles=" + page + "&rvprop=content&rvslots=main&formatversion=2")
             try:
                 req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 SHOWDOWN/1.0"})
-                with urllib.request.urlopen(req, timeout=20) as resp:
+                with urllib.request.urlopen(req, timeout=8) as resp:
                     payload = json.loads(resp.read().decode("utf-8", "ignore"))
+            except urllib.error.HTTPError as e:
+                if e.code == 429:
+                    self._json_error(429, "PCGamingWiki rate limit (429)")
+                    return
+                self.send_error(502, f"PCGamingWiki non raggiungibile: {e}"); return
             except Exception as e:
                 self.send_error(502, f"PCGamingWiki non raggiungibile: {e}"); return
             text = ""
@@ -744,8 +987,21 @@ class Handler(SimpleHTTPRequestHandler):
             url = f"https://store-content-ipv4.ak.epicgames.com/api/en-US/content/products/{slug}"
             try:
                 req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 SHOWDOWN/1.0"})
-                with urllib.request.urlopen(req, timeout=15) as resp:
+                with urllib.request.urlopen(req, timeout=10) as resp:
                     body = resp.read()
+                if body[:2] == b"\x1f\x8b":
+                    body = gzip.decompress(body)
+            except urllib.error.HTTPError as e:
+                if e.code == 404:
+                    self.send_response(404)
+                    self.send_header("Content-Type", "application/json; charset=utf-8")
+                    self.send_header("Cache-Control", "public, max-age=3600")
+                    body = b'{"ok":false,"notFound":true}'
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                self.send_error(502, f"scheda Epic non raggiungibile: {e}"); return
             except Exception as e:
                 self.send_error(502, f"scheda Epic non raggiungibile: {e}"); return
             self.send_response(200)
@@ -761,11 +1017,18 @@ class Handler(SimpleHTTPRequestHandler):
             if len(term) < 1:
                 self.send_error(400, "term mancante"); return
             url = ("https://store.steampowered.com/api/storesearch/?term="
-                   + urllib.parse.quote(term) + "&l=en-US&cc=US")
+                   + urllib.parse.quote(term) + "&l=english&cc=US")
             try:
                 req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 SHOWDOWN/1.0"})
-                with urllib.request.urlopen(req, timeout=15) as resp:
+                with urllib.request.urlopen(req, timeout=8) as resp:
                     body = resp.read()
+                if body[:2] == b"\x1f\x8b":
+                    body = gzip.decompress(body)
+            except urllib.error.HTTPError as e:
+                if e.code == 429:
+                    self._json_error(429, "Steam rate limit (429)")
+                    return
+                self.send_error(502, f"ricerca Steam non raggiungibile: {e}"); return
             except Exception as e:
                 self.send_error(502, f"ricerca Steam non raggiungibile: {e}"); return
             self.send_response(200)
@@ -780,11 +1043,35 @@ class Handler(SimpleHTTPRequestHandler):
             appid = (qs.get("appid") or [""])[0]
             if not appid.isdigit():
                 self.send_error(400, "appid non valido"); return
-            url = f"https://store.steampowered.com/api/appdetails?appids={appid}&cc=IT&l=italian"
+            def _fetch_appdetails(cc, lang):
+                u = f"https://store.steampowered.com/api/appdetails?appids={appid}&cc={cc}&l={lang}"
+                rq = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0 SHOWDOWN/1.0"})
+                with urllib.request.urlopen(rq, timeout=8) as rp:
+                    raw = rp.read()
+                if raw[:2] == b"\x1f\x8b":
+                    raw = gzip.decompress(raw)
+                return raw
             try:
-                req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 SHOWDOWN/1.0"})
-                with urllib.request.urlopen(req, timeout=15) as resp:
-                    body = resp.read()
+                body = _fetch_appdetails("IT", "italian")
+                try:
+                    j = json.loads(body.decode("utf-8", "ignore"))
+                    entry = j.get(appid) or {}
+                    data = entry.get("data") if entry.get("success") else None
+                    pr = (data or {}).get("pc_requirements") or {}
+                    has_min = isinstance(pr, dict) and bool(pr.get("minimum"))
+                    if not data or not has_min:
+                        body_us = _fetch_appdetails("US", "english")
+                        j_us = json.loads(body_us.decode("utf-8", "ignore"))
+                        entry_us = j_us.get(appid) or {}
+                        if entry_us.get("success") and entry_us.get("data"):
+                            body = body_us
+                except Exception:
+                    pass
+            except urllib.error.HTTPError as e:
+                if e.code == 429:
+                    self._json_error(429, "Steam rate limit (429)")
+                    return
+                self.send_error(502, f"feed Steam non raggiungibile: {e}"); return
             except Exception as e:
                 self.send_error(502, f"feed Steam non raggiungibile: {e}"); return
             self.send_response(200)
@@ -865,8 +1152,20 @@ class Handler(SimpleHTTPRequestHandler):
         sys.stderr.write("[showdown] %s\n" % (fmt % args))
 
 if __name__ == "__main__":
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
-    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    if len(sys.argv) > 1:
+        try:
+            port = int(sys.argv[1])
+        except ValueError:
+            sys.stderr.write(f"Porta non valida: {sys.argv[1]!r} (usa un numero, es. 8765)\n")
+            raise SystemExit(2)
+    else:
+        port = 8765
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    except OSError as e:
+        sys.stderr.write(f"Impossibile aprire la porta {port}: {e}\n"
+                         f"Forse e' gia' in uso? Prova con un'altra: python3 server.py {port + 1}\n")
+        raise SystemExit(1)
     print(f"SHOWDOWN in ascolto su http://127.0.0.1:{port}/app.html  (Ctrl+C per fermare)")
     try:
         server.serve_forever()
