@@ -132,6 +132,7 @@ var overrides=lsGet(LS.ov,{});
 var libFilter="all", libStore="all", catGenre="Tutti", catF2P=false, catSteam=false, searchQ="";
 var onlyReal=false;
 var mediaCache={};
+var freeState={games:[],loading:false,error:null,generatedAt:null,errors:[]};
 var heroTimer=null, heroIdx=0, heroGames=[];
 
 function saveLib(){lsSet(LS.lib,library)}
@@ -356,6 +357,8 @@ function renderHome(){
   $("#homeCatalog").innerHTML=cat.map(function(g,i){return cardHTML(g,evaluate(g),inLibrary(g.id),i)}).join("")||emptyHTML("Nessun risultato","Prova un’altra ricerca.");
   var f2p=CATALOG.filter(function(g){return g.f2p&&matchesSearch(g)}).sort(function(a,b){return (b.pop||0)-(a.pop||0)}).slice(0,6);
   $("#homeF2P").innerHTML=f2p.length?f2p.map(function(g,i){return cardHTML(g,evaluate(g),inLibrary(g.id),i)}).join(""):emptyHTML("Nessun free-to-play trovato","Prova un’altra ricerca.");
+  var hf=$("#homeFree");
+  if(hf) hf.innerHTML=freeState.games.length?freeState.games.slice(0,3).map(freeCardHTML).join(""):emptyHTML("Nessuna occasione gratis","Apri “Nuove gratis” e premi Aggiorna: il feed Steam + Epic si carica qui.");
 }
 
 /* ---------------- RENDER: LIBRERIA & CATALOGO ---------------- */
@@ -841,7 +844,9 @@ function importTitles(rawList,sourceLabel,opts){
   var addCustom=$("#chkCustom")?$("#chkCustom").checked:true;
   var seen={},added=[],already=[],customs=[],skipped=[];
   rawList.forEach(function(raw){
-    var title=String(raw||"").trim();
+    var steam=null, epicSlug=null, title;
+    if(raw&&typeof raw==="object"){ title=String(raw.title||raw.name||"").trim(); steam=raw.steam||null; epicSlug=raw.epicSlug||null; }
+    else title=String(raw||"").trim();
     if(title.length<2)return;
     var key=norm(title); if(seen[key])return; seen[key]=1;
     if(/^https?:/i.test(title))return;
@@ -853,6 +858,8 @@ function importTitles(rawList,sourceLabel,opts){
     }else if(addCustom){
       var cg=makeCustom(title);
       if(opts.store)cg.store=opts.store;
+      if(steam)cg.steam=parseInt(steam,10);
+      if(epicSlug)cg.epicSlug=epicSlug;
       if(inLibrary(cg.id))already.push(title);
       else{library.push(cg.id);customs.push(title)}
     }else skipped.push(title);
@@ -872,7 +879,7 @@ function showImportReport(r){
   html+=items(r.added,"")+(r.customs.length?'<h4 class="mini-h">Personalizzati (imposta la fascia nella scheda)</h4>'+items(r.customs,"custom"):"")+(r.already.length?'<h4 class="mini-h">Già in libreria</h4>'+items(r.already,""):"");
   if(!r.added.length&&!r.customs.length)html+='<p class="muted small" style="margin-top:10px">Nessun nome leggibile: controlla che il file contenga i nomi dei giochi (manifesti .item, .json, .txt/.csv o pagina salvata).</p>';
   $("#importReport").innerHTML=html;
-  panel.scrollIntoView({behavior:"smooth",block:"nearest"});
+  if(panel.scrollIntoView)panel.scrollIntoView({behavior:"smooth",block:"nearest"});
 }
 function parseTextList(text){
   var out=[];
@@ -881,6 +888,35 @@ function parseTextList(text){
       var t=p.trim().replace(/^[-•\u2022*]\s*/,"").replace(/^\d+[.)]\s*/,"").replace(/^["']|["']$/g,"").trim();
       if(t.length>=2&&!/^https?:/i.test(t))out.push(t);
     });
+  });
+  return out;
+}
+function parseSteamLibraryText(text){
+  var out=[];
+  var s=String(text||"").trim();
+  if(s.charAt(0)==="{"||s.charAt(0)==="["){
+    try{
+      var j=JSON.parse(s);
+      var arr=Array.isArray(j)?j:(j.games||j.library||j.owned||j.steam||[]);
+      if(Array.isArray(arr)){
+        arr.forEach(function(x){
+          if(typeof x==="string"){out.push({title:x,steam:null});return}
+          if(!x||typeof x!=="object")return;
+          var t=x.title||x.name||x.AppName||x.displayName||x.game_title||"";
+          var id=x.appid??x.appId??x.id??null;
+          if(typeof id==="string"&&/^\d+$/.test(id))id=parseInt(id,10);
+          if(t&&id)out.push({title:String(t).trim(),steam:id});
+          else if(t)out.push({title:String(t).trim(),steam:null});
+        });
+        if(out.length)return out;
+      }
+    }catch(e){}
+  }
+  String(text||"").split(/\r?\n/).forEach(function(line){
+    line=line.trim(); if(!line)return;
+    var m=line.match(/^(\d{1,10})\s*\|\s*(.+)$/);
+    if(m){out.push({title:m[2].trim(),steam:parseInt(m[1],10)});return}
+    out.push({title:line,steam:null});
   });
   return out;
 }
@@ -899,10 +935,27 @@ function extractTitles(obj,out,depth){
     Object.keys(obj).forEach(function(k){var v=obj[k];if(v&&typeof v==="object")extractTitles(v,out,depth+1)});
   }
 }
+function extractSteamEntries(obj,out,depth){
+  if(depth>6)return;
+  if(Array.isArray(obj)){obj.forEach(function(v){extractSteamEntries(v,out,depth+1)});return}
+  if(!obj||typeof obj!=="object")return;
+  var id=obj.appid??obj.appId??null, name=obj.title||obj.name||obj.AppName||obj.displayName||"";
+  if(id&&/^\d+$/.test(String(id))&&String(name).trim()){out.push({title:String(name).trim(),steam:parseInt(id,10)});return}
+  Object.keys(obj).forEach(function(k){extractSteamEntries(obj[k],out,depth+1)});
+}
 function parseAnyFileText(name,text){
   var lower=(name||"").toLowerCase();
+  if(lower.endsWith(".txt")||lower.endsWith(".csv")){
+    var se=parseSteamLibraryText(text);
+    if(se.some(function(x){return x.steam}))return se;
+  }
   if(lower.endsWith(".item")||lower.endsWith(".json")){
-    try{var out=[];extractTitles(JSON.parse(text),out,0);if(out.length)return out;}catch(e){}
+    try{
+      var j=JSON.parse(text);
+      var se2=[];extractSteamEntries(j,se2,0);
+      if(se2.length)return se2;
+      var out=[];extractTitles(j,out,0);if(out.length)return out;
+    }catch(e){}
     return parseTextList(text.replace(/[{}\[\]",]/g,"\n"));
   }
   if(lower.endsWith(".acf")){
@@ -971,6 +1024,10 @@ function switchView(name){
   lsSet(LS.view,name);
   $("#sidebar").classList.remove("open"); $("#sidebarScrim").classList.remove("on");
   window.scrollTo({top:0,behavior:"smooth"});
+  if(name==="free"){
+    var age=freeState.generatedAt?Date.now()-Date.parse(freeState.generatedAt):Infinity;
+    if(!freeState.games.length||!isFinite(age)||age>10*60000)fetchFreeGames(true);
+  }
 }
 
 /* ---------------- PARTICELLE ---------------- */
@@ -1021,7 +1078,7 @@ function renderInstallTips(){
     return '<div class="rank-row" data-open-game="'+g.id+'"><b>'+esc(g.title)+'</b><span>'+esc(ev.short)+' · '+(g.size?g.size+" GB · ":"")+fit+'</span></div>';
   }).join("")+'</div>';
 }
-function renderAll(){ renderStats(); renderHero(); renderHome(); renderInstallTips(); renderLibrary(); renderCatalog(); renderF2P(); renderPC(); }
+function renderAll(){ renderStats(); renderHero(); renderHome(); renderInstallTips(); renderLibrary(); renderCatalog(); renderF2P(); renderPC(); renderFree(); }
 
 /* ---------------- EVENTI ---------------- */
 function bindEvents(){
@@ -1187,6 +1244,69 @@ function bindEvents(){
     var done = function(){ toast("Script copiato: incollalo nella Console (F12) sulla pagina della tua libreria Epic, poi premi Invio.","ok"); };
     var manual = function(){ if (libBox) { libBox.focus(); libBox.select(); } toast("Copia lo script dal riquadro qui sotto e incollalo nella Console (F12) su epicgames.com/library.","warn"); };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(EPIC_LIB_SNIPPET).then(done, manual);
+    else manual();
+  });
+  var STEAM_LIB_SNIPPET = `(async () => {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const seen = new Map();
+  const add = (appid, title) => {
+    appid = String(appid || '').replace(/\\D/g, '');
+    if (!/^\\d{1,10}$/.test(appid)) return;
+    title = String(title || '').replace(/\\s+/g, ' ').trim();
+    if (title.length < 2 || title.length > 160) return;
+    const prev = seen.get(appid);
+    if (!prev || title.length > prev.length) seen.set(appid, title);
+  };
+  const harvest = () => {
+    document.querySelectorAll('a[href*="/app/"]').forEach(a => {
+      const href = a.getAttribute('href') || '';
+      const m = href.match(/\\/app\\/(\\d+)/);
+      if (!m) return;
+      let title = '';
+      const tEl = a.querySelector('[class*="title" i], h1, h2, h3, h4, h5, h6');
+      if (tEl && (tEl.innerText || tEl.textContent)) title = (tEl.innerText || tEl.textContent).split('\\n')[0];
+      else if (a.innerText || a.textContent) title = (a.innerText || a.textContent).split('\\n')[0];
+      else if (a.getAttribute('aria-label')) title = a.getAttribute('aria-label');
+      add(m[1], title);
+    });
+    document.querySelectorAll('tr').forEach(tr => {
+      const link = tr.querySelector('a[href*="/app/"]');
+      if (!link) return;
+      const m = (link.getAttribute('href') || '').match(/\\/app\\/(\\d+)/);
+      if (!m) return;
+      let title = ((link.innerText || link.textContent || '').split('\\n')[0] || '').trim();
+      if (!title) title = (tr.innerText || tr.textContent || '').replace(/\\s+/g, ' ').slice(0, 160);
+      add(m[1], title);
+    });
+  };
+  const scrollAll = () => {
+    window.scrollTo(0, document.body.scrollHeight);
+    document.querySelectorAll('*').forEach(el => {
+      if (el.scrollHeight > el.clientHeight + 40 && el.clientHeight > 100) el.scrollTop = el.scrollHeight;
+    });
+  };
+  let last = -1, stable = 0;
+  for (let i = 0; i < 80 && stable < 4; i++) {
+    harvest(); scrollAll(); await sleep(700);
+    if (seen.size === last) stable++; else { stable = 0; last = seen.size; }
+  }
+  harvest();
+  const lines = Array.from(seen.entries()).map(([id, title]) => id + '|' + title);
+  if (!lines.length) { console.log('SHOWDOWN: nessun gioco trovato. Apri https://store.steampowered.com/account/licenses/ mentre sei loggato.'); return []; }
+  console.log('SHOWDOWN: trovati ' + lines.length + ' giochi nella libreria:\\n' + lines.join('\\n'));
+  const blob = new Blob([lines.join('\\n')], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'steam-libreria.txt';
+  document.body.appendChild(a); a.click(); a.remove();
+  return lines;
+})();`;
+  var steamLibBox = $("#steamLibSnippetBox");
+  if (steamLibBox) steamLibBox.value = STEAM_LIB_SNIPPET;
+  var btnCopySteamSnippet = $("#btnCopySteamLibSnippet");
+  if (btnCopySteamSnippet) btnCopySteamSnippet.addEventListener("click", function(){
+    var done = function(){ toast("Script copiato: incollalo nella Console (F12) su store.steampowered.com/account/licenses/ mentre sei loggato, poi premi Invio.","ok"); };
+    var manual = function(){ if (steamLibBox) { steamLibBox.focus(); steamLibBox.select(); } toast("Copia lo script dal riquadro e incollalo nella Console della pagina licenze Steam.","warn"); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(STEAM_LIB_SNIPPET).then(done, manual);
     else manual();
   });
   function pruneDemoNotOwned(names){
@@ -1647,8 +1767,20 @@ function bindEvents(){
   var btnSteamScan=$("#btnSteamScan"); if(btnSteamScan)btnSteamScan.addEventListener("click",function(){syncFromSteam(this)});
   var btnSyncSteam=$("#btnSyncSteam"); if(btnSyncSteam)btnSyncSteam.addEventListener("click",function(){syncFromSteam(this)});
   var inpSteamFiles=$("#inputSteamFiles"); if(inpSteamFiles)inpSteamFiles.addEventListener("change",function(){if(this.files&&this.files[0])importSteamFiles(this.files);this.value=""});
+  var inpSteamLib=$("#inputSteamLib"); if(inpSteamLib)inpSteamLib.addEventListener("change",function(){if(this.files&&this.files[0])importSteamLibraryFile(this.files[0]);this.value=""});
+  var btnFetchOwned=$("#btnFetchSteamOwned"); if(btnFetchOwned)btnFetchOwned.addEventListener("click",function(){fetchSteamOwned(this)});
+  var btnRefreshFree=$("#btnRefreshFree"); if(btnRefreshFree)btnRefreshFree.addEventListener("click",function(){fetchFreeGames()});
+  var freeStore=$("#freeStore"); if(freeStore)freeStore.addEventListener("change",renderFree);
+  var freeGrid=$("#freeGrid");
+  if(freeGrid)freeGrid.addEventListener("click",function(e){
+    var add=e.target.closest("[data-free-add]");
+    if(add){var f=freeState.games[+add.getAttribute("data-free-add")]; if(f){importTitles([f],"gratis "+f.store,{store:f.store});}return}
+    var rm=e.target.closest("[data-free-remove]");
+    if(rm){var f2=freeState.games[+rm.getAttribute("data-free-remove")]; if(f2){var m=freeCatalogMatch(f2); if(m)removeFromLibrary(m.id);}}
+  });
   var steamStatus=$("#steamStatus"); if(steamStatus)steamStatus.textContent="I manifesti Steam sono locali: avvia <code>python server.py</code> per la scansione automatica di tutte le librerie Steam.";
   setTimeout(function(){
+    fetchFreeGames();
     fetchLauncherScan().then(function(d){rememberEpicApps(d);renderAll();}).catch(function(){});
     var eb0=$("#btnEnrichSteam"); if(!eb0||eb0.disabled)return;
     var pending=Object.keys(customGames).filter(function(id){var g=customGames[id];return g&&!g.steam}).length;
@@ -1714,7 +1846,135 @@ function removeFromLibrary(id){
   var g=getGame(id); toast("«"+(g?g.title:id)+"» rimosso dalla libreria.");
 }
 
-/* ---------------- INIT ---------------- */
+/* ---------------- NUOVE GRATUITÀ (FEED STEAM + EPIC) ---------------- */
+  function freeCatalogMatch(f){
+    if(!f)return null;
+    if(f.store==="Steam"){
+      var sid=String(f.appid||"");
+      for(var i=0;i<CATALOG.length;i++) if(CATALOG[i].steam&&String(CATALOG[i].steam)===sid)return CATALOG[i];
+    }
+    var n=norm(f.title||"");
+    for(var j=0;j<CATALOG.length;j++){
+      var g=CATALOG[j];
+      if(f.slug&&g.epicSlug&&norm(g.epicSlug)===norm(f.slug))return g;
+      var cands=[norm(g.title)].concat((g.aliases||[]).map(norm));
+      for(var k=0;k<cands.length;k++){
+        if(cands[k]&&(cands[k]===n||(cands[k].length>4&&n.indexOf(cands[k])>=0)))return g;
+      }
+    }
+    return null;
+  }
+  function freeCardHTML(f,idx){
+    var g=freeCatalogMatch(f);
+    var ev=g?evaluate(g):null;
+    var inLib=g?inLibrary(g.id):false;
+    var cover=(f.store==="Steam"&&f.appid)?("https://cdn.cloudflare.steampstatic.com/steam/apps/"+f.appid+"/library_600x900.jpg"):(f.image||"");
+    if(!cover&&g)cover=coverUrl(g);
+    var storeTags='<span class="gtag store-'+(f.store==="Steam"?"steam":"epic")+'">'+esc(f.store)+'</span>'+(f.demo?'<span class="gtag">Demo</span>':"");
+    var when="";
+    if(f.store==="Epic"){
+      if(f.status==="upcoming"&&f.freeFrom)when="Gratis dal "+fmtDate(Date.parse(f.freeFrom));
+      else if(f.freeUntil)when="Gratis fino al "+fmtDate(Date.parse(f.freeUntil));
+      else when=f.note||"Gratis";
+    }else{
+      when=f.demo?"Demo gratuita":"Free-to-play / gratis";
+      if(f.released)when+=" · uscito "+f.released;
+    }
+    var note=f.note||(f.store==="Steam"&&f.demo?"Demo, non il gioco completo":"");
+    var verdict=ev?verdictPill(ev):'<span class="verdict v-unknown">Da analizzare</span>';
+    var url=f.url||((f.store==="Steam"&&f.appid)?("https://store.steampowered.com/app/"+f.appid+"/"):("https://store.epicgames.com/p/"+(f.slug||"")));
+    var claim='<a class="mini-btn" href="'+esc(url)+'" target="_blank" rel="noopener">'+(f.store==="Epic"?(f.codeRedemption?"Riscatta su Epic ↗":"Apri su Epic ↗"):"Apri su Steam ↗")+'</a>';
+    var addBtn=inLib
+      ? '<button class="mini-btn inlib" data-free-remove="'+idx+'" title="Rimuovi dalla libreria">✓ In libreria</button>'
+      : '<button class="mini-btn" data-free-add="'+idx+'">＋ Aggiungi</button>';
+    return '<article class="card free-card" style="animation-delay:'+Math.min((idx||0)*45,540)+'ms">'+
+      '<div class="card-cover">'+(cover?'<img loading="lazy" alt="Copertina di '+esc(f.title)+'" src="'+esc(cover)+'" onerror="this.remove()">':fallbackArt(g||{title:f.title,store:f.store,grad:["#064e4b","#0ea5a4"]},false))+'</div>'+
+      '<span class="shine"></span><span class="free-badge">🆓 GRATIS</span>'+
+      (inLib?'<span class="installed-badge">✓ In libreria</span>':"")+
+      '<div class="card-body">'+
+        '<div class="card-title" title="'+esc(f.title)+'">'+esc(f.title)+'</div>'+
+        '<div class="card-sub">'+storeTags+(g&&g.year?" · "+g.year:"")+(f.released&&f.store==="Steam"?" · uscito "+esc(f.released):"")+'</div>'+
+        '<div class="card-tags">'+(note?'<span class="gtag">'+esc(note)+'</span>':"")+'</div>'+
+        '<div class="free-meta">'+verdict+'<span class="muted small">'+esc(when)+'</span></div>'+
+        '<div class="card-foot"><span class="card-size"><b>'+(g?(g.size||"?"):"?")+'</b> GB</span>'+claim+addBtn+'</div>'+
+      '</div></article>';
+  }
+  function renderFree(){
+    var grid=$("#freeGrid"); if(!grid)return;
+    var filter=($("#freeStore")||{}).value||"all";
+    var items=freeState.games.filter(function(f){return filter==="all"||String(f.store).toLowerCase()===filter.toLowerCase()});
+    if(freeState.loading){
+      grid.innerHTML='<div class="empty" style="grid-column:1/-1"><div class="empty-art">◌</div><h3>Carico le occasioni gratuite…</h3><p>Feed Steam (gratis/trending) + Epic (promo/vault).</p></div>';
+    }else if(!items.length){
+      grid.innerHTML=emptyHTML(freeState.error?"Caricamento non riuscito":"Nessun gioco gratis qui",
+        freeState.error||"Il feed non ha ancora prodotto risultati. Premi Aggiorna o avvia <code>python server.py</code> per i feed online.");
+    }else{
+      grid.innerHTML=items.map(freeCardHTML).join("");
+    }
+    var total=freeState.games.length;
+    var epic=freeState.games.filter(function(f){return f.store==="Epic"}).length;
+    var steam=freeState.games.filter(function(f){return f.store==="Steam"}).length;
+    var mine=items.filter(function(f){var m=freeCatalogMatch(f);return m&&inLibrary(m.id)}).length;
+    if($("#freeTotal"))$("#freeTotal").textContent=total;
+    if($("#freeEpic"))$("#freeEpic").textContent=epic;
+    if($("#freeSteam"))$("#freeSteam").textContent=steam;
+    if($("#freeMine"))$("#freeMine").textContent=mine;
+    if($("#navFreeCount"))$("#navFreeCount").textContent=total;
+    if($("#freeUpdated"))$("#freeUpdated").textContent=freeState.generatedAt?("Aggiornato: "+fmtDate(Date.parse(freeState.generatedAt))):(freeState.error?"Feed non disponibile":"Feed non ancora caricato");
+    if($("#freeResultLine"))$("#freeResultLine").textContent=total+" gratuiti · "+epic+" Epic · "+steam+" Steam · "+mine+" in libreria"+(freeState.errors&&freeState.errors.length?" · feed parziali":"");
+  }
+  async function fetchFreeGames(silent){
+    var btn=$("#btnRefreshFree");
+    if(btn){btn.disabled=true;btn.innerHTML="Aggiorno…"}
+    freeState.loading=true; freeState.error=null; renderFree();
+    try{
+      var r=await fetch("/api/free-games");
+      if(!r.ok)throw new Error("HTTP "+r.status);
+      var data=await r.json();
+      freeState.games=Array.isArray(data.games)?data.games:[];
+      freeState.generatedAt=data.generatedAt||null;
+      freeState.errors=Array.isArray(data.errors)?data.errors:[];
+      if(!freeState.games.length)freeState.error=(data.errors&&data.errors.length)?"Feed non raggiungibili: "+data.errors.join(" · "):"Nessun gioco gratis disponibile ora.";
+    }catch(e){
+      freeState.games=[];freeState.errors=[];
+      freeState.error="Non riesco a caricare i gratis: avvia <code>python server.py</code> per il feed online.";
+    }
+    freeState.loading=false;
+    if(btn){btn.disabled=false;btn.innerHTML="🔄 Aggiorna gratis"}
+    renderFree(); renderHome();
+  }
+
+  /* ---------------- STEAM: LIBRERIAS COMPLETA ---------------- */
+  async function importSteamLibraryFile(file){
+    try{
+      var text=await file.text();
+      var entries=parseSteamLibraryText(text);
+      if(!entries.length){toast("Nessun gioco letto dal file.","warn");return}
+      importTitles(entries,"file "+file.name,{store:"Steam"});
+      var st=$("#steamFullStatus"); if(st)st.textContent="Importati/aggiornati "+entries.length+" voci da "+file.name+" (AppID Steam conservati quando presenti).";
+    }catch(e){toast("File non leggibile.","bad")}
+  }
+  function fetchSteamOwned(btn){
+    var id=$("#inputSteamId"), key=$("#inputSteamKey"), status=$("#steamApiStatus");
+    if(!id||!key)return;
+    if(!/^\d{17}$/.test(id.value.trim())){status.textContent="Inserisci uno SteamID64 valido (17 numeri).";return}
+    if(!key.value.trim()){status.textContent="Inserisci la Steam Web API Key.";return}
+    btn.disabled=true; var old=btn.innerHTML; btn.innerHTML="Lettura libreria…";
+    fetch("/api/steam-owned",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({steamid:id.value.trim(),api_key:key.value.trim()})})
+      .then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j}})})
+      .then(function(res){
+        if(!res.ok){var msg=(res.j&&res.j.error)||("HTTP "+res.status);throw new Error(msg)}
+        var entries=(res.j.games||[]).filter(function(g){return g&&g.name}).map(function(g){return {title:g.name,steam:g.appid}});
+        importTitles(entries,"API ufficiale Steam ("+entries.length+" proprietà)",{store:"Steam"});
+        var full=$("#steamFullStatus"); if(full)full.textContent="Libreria completa letta: "+entries.length+" giochi. La chiave non è stata salvata.";
+        status.textContent="Libreria completa letta: "+entries.length+" giochi. La chiave non è stata salvata.";
+        key.value="";
+      })
+      .catch(function(e){status.textContent="Errore: "+(e.message||e)+". Controlla SteamID64/chiave e la privacy del profilo.";})
+      .then(function(){btn.disabled=false;btn.innerHTML=old});
+  }
+
+  /* ---------------- INIT ---------------- */
 function init(){
   if(!lsGet(LS.checked,null)){DEMO_IDS.forEach(function(id,i){checkedMap[id]=new Date(Date.now()-(i<4?45:2)*864e5).toISOString()});lsSet(LS.checked,checkedMap);}
   bindEvents();

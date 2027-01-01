@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """SHOWDOWN — server locale (solo libreria standard).
 
-Serve il sito e fa da ponte CORS verso il feed pubblico Steam:
-  GET /api/steam?appid=271590  ->  appdetails Steam (trailer + screenshot)
-  GET /api/steam-scan          ->  giochi Steam installati dai manifesti locali
+Serve il sito e fa da ponte CORS verso i feed pubblici Steam/Epic:
+  GET /api/steam?appid=271590        -> appdetails Steam (trailer + screenshot)
+  GET /api/steam-scan                -> giochi Steam installati dai manifesti locali
+  GET /api/free-games                -> gratis Steam (trending free) + Epic (promo/vault)
+  POST /api/steam-owned              -> libreria completa Steam via Web API ufficiale
 Uso:  python3 server.py [porta]     (default 8765)
 Poi apri http://127.0.0.1:8765/
 Nessun dato dell'utente lascia il PC: le uniche richieste esterne sono
-quelle pubbliche al feed Steam fatte da questo server locale.
-"""
-import sys, os, glob, json, re, urllib.request, urllib.parse, platform, shutil
+pubbliche (feed Steam/Epic) oppure la Web API Steam inviata dall'utente per
+leggere la sua libreria, senza salvare la chiave su disco."""
+import sys, os, glob, json, html, re, time, urllib.request, urllib.parse, platform, shutil
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 def _extract_titles(obj, out, depth=0):
@@ -238,6 +240,157 @@ def scan_steam_library():
         if os.path.isdir(root) and root not in checked:checked.append(root)
     return apps,checked,dirs
 
+STEAM_FREETOP_URL = "https://store.steampowered.com/freetop/?l=english&cc=US"
+EPIC_PROMOTIONS_URL = ("https://store-site-backend-static.ak.epicgames.com/"
+                       "freeGamesPromotions?locale=en-US&country=US&allowCountries=US")
+FREE_TTL = 20 * 60
+_free_cache = {"at": 0, "data": None}
+
+def _fetch_public(url, timeout=20):
+    req = urllib.request.Request(url, headers={
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                      "(KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+        "Accept": "text/html,application/json;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9,it;q=0.8",
+    })
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read().decode("utf-8", "replace")
+
+def parse_steam_free_page(doc):
+    """Legge il tab 'Trending Free' della pagina free di Steam: appid, titolo,
+    data di uscita, capsule e conferma che il prezzo sia 'Free'."""
+    start = doc.find('id="tab_trendingfree_content"')
+    if start < 0:
+        return []
+    nxt = doc.find('id="tab_', start + 30)
+    seg = doc[start:nxt if nxt > start else start + 1200000]
+    rows, seen = [], set()
+    for m in re.finditer(r'data-ds-appid="(\d+)"', seg):
+        appid = m.group(1)
+        if appid in seen:
+            continue
+        a = seg.rfind("<a ", 0, m.start())
+        b = seg.find("</a>", m.start())
+        block = seg[a:b] if a >= 0 else seg[m.start():m.start() + 30000]
+        if not re.search(r'class="discount_final_price free"', block, re.I):
+            continue
+        tm = re.search(r'class="tab_item_title">(.*?)</div>', block, re.S)
+        if not tm:
+            continue
+        title = html.unescape(re.sub(r"<[^>]+>", "", tm.group(1))).strip()
+        if len(title) < 2:
+            continue
+        im = re.search(r'data-delayed-image="([^"]+)"', block)
+        image = html.unescape(im.group(1)) if im else ""
+        rl = re.search(r"Released:\s*([^<]+)", block)
+        released = html.unescape(rl.group(1)).strip() if rl else ""
+        seen.add(appid)
+        rows.append({
+            "store": "Steam",
+            "title": title,
+            "appid": int(appid),
+            "url": "https://store.steampowered.com/app/" + appid + "/",
+            "image": image or None,
+            "released": released or None,
+            "demo": bool(re.search(r"\bDemo\b", title, re.I)),
+        })
+        if len(rows) >= 40:
+            break
+    return rows
+
+def _flatten_epic_offers(groups):
+    out = []
+    for g in groups or []:
+        if not isinstance(g, dict):
+            continue
+        for sub in g.get("promotionalOffers") or []:
+            if isinstance(sub, dict):
+                out.append(sub)
+    return out
+
+def _iso_ts(value):
+    try:
+        from datetime import datetime, timezone
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00")).timestamp()
+    except Exception:
+        return None
+
+def parse_epic_free_payload(payload):
+    try:
+        elements = ((payload.get("data") or {}).get("Catalog") or {}).get("searchStore", {}).get("elements") or []
+    except Exception:
+        return []
+    now = time.time()
+    out = []
+    for e in elements:
+        if not isinstance(e, dict):
+            continue
+        promos = e.get("promotions") or {}
+        offers = _flatten_epic_offers(promos.get("promotionalOffers")) + \
+                 _flatten_epic_offers(promos.get("upcomingPromotionalOffers"))
+        free_offers = [o for o in offers
+                       if ((o.get("discountSetting") or {}).get("discountPercentage") == 0)]
+        if not free_offers:
+            continue
+        o = free_offers[0]
+        start = _iso_ts(o.get("startDate"))
+        end = _iso_ts(o.get("endDate"))
+        status = "free-now" if (start is not None and end is not None and start <= now <= end) else "upcoming"
+        slug = e.get("productSlug")
+        if not slug:
+            mappings = ((e.get("catalogNs") or {}).get("mappings") or [])
+            if mappings and isinstance(mappings[0], dict):
+                slug = mappings[0].get("pageSlug")
+        images = e.get("keyImages") or []
+        image = None
+        for want in ("OfferImageWide", "DieselStoreFrontWide", "OfferImageTall"):
+            image = next((i.get("url") for i in images
+                          if isinstance(i, dict) and i.get("type") == want), None)
+            if image:
+                break
+        out.append({
+            "store": "Epic",
+            "title": e.get("title") or "Gioco Epic",
+            "appid": None,
+            "slug": slug or None,
+            "url": ("https://store.epicgames.com/p/" + slug) if slug else None,
+            "image": image,
+            "freeFrom": o.get("startDate"),
+            "freeUntil": o.get("endDate"),
+            "status": status,
+            "codeRedemption": bool(e.get("isCodeRedemptionOnly")),
+            "note": "Vault / codice" if e.get("isCodeRedemptionOnly") else "Gratis in promo",
+        })
+    return out[:24]
+
+def get_free_games(force=False):
+    """Feed gratuiti Steam + Epic con cache locale. Le due fonti sono indipendenti:
+    se una fallisce, la pagina resta usabile con l'altra e con un avviso."""
+    now = time.time()
+    if not force and _free_cache["data"] and now - _free_cache["at"] < FREE_TTL:
+        return _free_cache["data"]
+    steam, steam_err = [], None
+    epic, epic_err = [], None
+    try:
+        steam = parse_steam_free_page(_fetch_public(STEAM_FREETOP_URL))
+    except Exception as e:
+        steam_err = str(e)
+    try:
+        epic = parse_epic_free_payload(json.loads(_fetch_public(EPIC_PROMOTIONS_URL)))
+    except Exception as e:
+        epic_err = str(e)
+    games = steam + epic
+    data = {
+        "ok": bool(steam or epic),
+        "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "steam": {"ok": bool(steam), "count": len(steam), "error": steam_err, "games": steam},
+        "epic": {"ok": bool(epic), "count": len(epic), "error": epic_err, "games": epic},
+        "games": games,
+        "errors": [x for x in (steam_err and "Steam: " + steam_err, epic_err and "Epic: " + epic_err) if x],
+    }
+    _free_cache.update(at=now, data=data)
+    return data
+
 def _pc_specs():
     """Hardware reale letto dal sistema operativo (solo server locale, solo localhost).
     Restituisce modello CPU/GPU, RAM totale, core e disco: nessun dato di account."""
@@ -315,6 +468,17 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header("Content-Type","application/json; charset=utf-8")
             self.send_header("Cache-Control","no-store")
             self.send_header("Content-Length",str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if parsed.path == "/api/free-games":
+            qs = urllib.parse.parse_qs(parsed.query)
+            data = get_free_games(force=(qs.get("refresh") or [""])[0] == "1")
+            body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "public, max-age=300")
+            self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
             return
@@ -442,6 +606,62 @@ class Handler(SimpleHTTPRequestHandler):
             self.wfile.write(body)
             return
         return super().do_GET()
+
+    def do_POST(self):
+        parsed = urllib.parse.urlparse(self.path)
+        if parsed.path != "/api/steam-owned":
+            self.send_error(404, "Non trovato")
+            return
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length <= 0 or length > 8192:
+            self.send_error(400, "Body JSON obbligatorio (max 8 KB)")
+            return
+        try:
+            payload = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+        except Exception:
+            self.send_error(400, "JSON non valido")
+            return
+        steamid = str(payload.get("steamid") or "").strip()
+        key = str(payload.get("api_key") or payload.get("key") or "").strip()
+        if not (steamid.isdigit() and len(steamid) == 17) or not key:
+            self.send_error(400, "Servono SteamID64 (17 numeri) e Steam Web API Key")
+            return
+        url = ("https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key="
+               + urllib.parse.quote(key, safe="") + "&steamid=" + steamid
+               + "&include_appinfo=true&include_played_free_games=true&format=json")
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 SHOWDOWN/1.0"})
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                data = json.loads(resp.read().decode("utf-8", "ignore"))
+        except Exception:
+            self.send_error(502, "Steam API non raggiungibile o chiave non valida")
+            return
+        games = []
+        for g in ((data.get("response") or {}).get("games") or []):
+            if not isinstance(g, dict):
+                continue
+            try:
+                appid = int(g.get("appid"))
+            except Exception:
+                continue
+            name = str(g.get("name") or "").strip()
+            if not name:
+                continue
+            games.append({"appid": appid, "name": name[:120],
+                          "playtime_forever": int(g.get("playtime_forever") or 0)})
+        body = json.dumps({"ok": True, "count": len(games), "games": games,
+                           "hint": ("" if games else "Nessun gioco restituito: controlla la chiave, lo SteamID64 "
+                                   "e che il profilo/ i dettagli dei giochi siano pubblici.")},
+                          ensure_ascii=False).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def log_message(self, fmt, *args):
         sys.stderr.write("[showdown] %s\n" % (fmt % args))

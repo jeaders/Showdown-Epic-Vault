@@ -34,6 +34,7 @@
       <button class="nav-btn" data-view="library"><span class="ic">▦</span> La mia libreria <b id="navLibCount" class="pill">0</b></button>
       <button class="nav-btn" data-view="catalog"><span class="ic">✦</span> Catalogo</button>
       <button class="nav-btn" data-view="f2p"><span class="ic">🆓</span> Free-to-play <b id="navF2PCount" class="pill">0</b></button>
+      <button class="nav-btn" data-view="free"><span class="ic">✨</span> Nuove gratis <b id="navFreeCount" class="pill">0</b></button>
       <button class="nav-btn" data-view="pc"><span class="ic">⬢</span> Il mio PC <span id="navPcDot" class="live-dot" title="Spec rilevate"></span></button>
       <button class="nav-btn" data-view="import"><span class="ic">↓</span> Importa</button>
     </nav>
@@ -106,6 +107,9 @@
 
       <div class="section-head"><div><p class="kicker">GRATIS E SENZA CREDITI</p><h2>Free-to-play <em>che vale la pena</em></h2></div><button class="link-btn" data-goto="f2p">Tutti i free-to-play →</button></div>
       <div class="grid cards" id="homeF2P"></div>
+
+      <div class="section-head"><div><p class="kicker">OCCASIONI GRATUITE</p><h2>Nuove <em>gratuite</em></h2></div><button class="link-btn" data-goto="free">Tutte le nuove gratis →</button></div>
+      <div class="grid cards" id="homeFree"></div>
     </section>
 
     <!-- =============== LIBRERIA =============== -->
@@ -226,6 +230,33 @@
       <div class="grid cards" id="f2pGrid"></div>
     </section>
 
+    <!-- =============== NUOVE GRATUITÀ =============== -->
+    <section class="view" id="view-free">
+      <div class="page-head">
+        <div><p class="kicker">OCCASIONI GRATUITE · EPIC + STEAM</p><h1>Gioca <span class="grad-text">senza spendere</span></h1>
+        <p class="muted">Un feed aggiornato dei titoli gratis: Steam mostra i gratuiti in tendenza e i nuovi rilasci, Epic le promozioni e i vault della settimana. Aggiungi i giochi che ti interessano alla libreria e verifica subito la compatibilità col tuo PC.</p></div>
+      </div>
+      <div class="toolbar">
+        <div class="row gap">
+          <button class="btn primary" id="btnRefreshFree">🔄 Aggiorna gratis</button>
+          <select id="freeStore" class="select"><option value="all">Tutti</option><option value="Steam">♠ Steam</option><option value="Epic">🎮 Epic</option></select>
+        </div>
+        <span class="muted small" id="freeUpdated">Feed non ancora caricato</span>
+      </div>
+      <div class="stats">
+        <article class="stat c-green"><span class="stat-ic">🆓</span><div><b id="freeTotal">0</b><p>Occasioni gratuite</p></div></article>
+        <article class="stat c-cyan"><span class="stat-ic">♠</span><div><b id="freeSteam">0</b><p>Steam</p></div></article>
+        <article class="stat c-lime"><span class="stat-ic">🎮</span><div><b id="freeEpic">0</b><p>Epic</p></div></article>
+        <article class="stat c-violet"><span class="stat-ic">★</span><div><b id="freeMine">0</b><p>Nella tua libreria</p></div></article>
+      </div>
+      <p class="result-line" id="freeResultLine"></p>
+      <div class="grid cards" id="freeGrid"></div>
+      <div class="panel">
+        <h3>Come funziona il feed</h3>
+        <p class="muted small">Steam non espone uno storico “diventato gratis”: il feed usa la pagina gratuita/trending del store e mostra i titoli gratuiti disponibili, inclusi le demo quando vengono proposte così. Epic invece pubblica promozioni e vault con date di inizio/fine; per i codici/vault serve il clic “Riscatta” sul link. I dati sono letti dal server locale e cachati per 20 minuti: nessuna tua credenziale viene inviata.</p>
+      </div>
+    </section>
+
     <!-- =============== IMPORT =============== -->
     <section class="view" id="view-import">
       <div class="page-head"><div><p class="kicker">PORTA QUI TUTTI I TUOI GIOCHI EPIC O STEAM</p><h1>Importa la <span class="grad-text">tua libreria</span></h1>
@@ -273,6 +304,29 @@
             <label class="btn ghost sm">📁 Scegli manifesti .acf<input type="file" id="inputSteamFiles" accept=".acf" multiple hidden></label>
           </div>
           <p id="steamStatus" class="muted small">I giochi Steam non installati non compaiono: usa la ricerca/pulitura del catalogo per aggiungerli. Con <code>server.py</code> attivo la scansione automatica legge tutte le librerie Steam di Windows/macOS/Linux.</p>
+        </article>
+
+        <article class="step-card s5">
+          <div class="step-num">4</div><h3>Libreria Steam completa (tutti i giochi, anche non installati)</h3>
+          <p class="muted small">La scansione locale vede solo i giochi <b>installati</b>. Per l’intera libreria posseduta usa uno di questi due metodi, senza mai inviare password:</p>
+          <div class="row gap" style="margin-top:8px">
+            <button class="btn primary" id="btnCopySteamLibSnippet">📋 Copia lo script per la libreria Steam</button>
+            <label class="btn ghost">📁 Carica steam-libreria.txt<input type="file" id="inputSteamLib" accept=".txt,.json" multiple hidden></label>
+          </div>
+          <details><summary class="muted small">Mostra/nascondi lo script Steam</summary><textarea id="steamLibSnippetBox" class="textarea" rows="8" readonly></textarea></details>
+          <ol class="muted small">
+            <li>Apri <a href="https://store.steampowered.com/account/licenses/" target="_blank" rel="noopener">store.steampowered.com/account/licenses/</a> (o la pagina Libreria) mentre sei loggato.</li>
+            <li>Copia lo script, apri la Console del browser (<code>F12</code> → Console), incolla e premi Invio. Se Chrome/Edge chiede conferma, scrivi <code>allow pasting</code> e Invio, poi incolla di nuovo. Lo script scorre la pagina, raccoglie AppID e titoli e scarica <code>steam-libreria.txt</code>.</li>
+            <li>Trascina quel file qui sotto (o usalo col picker): SHOWDOWN riconosce i giochi del catalogo e crea i personalizzati <b>con l’AppID Steam</b>, così poi puoi recuperare copertine e requisiti veri.</li>
+          </ol>
+          <p class="muted small">Alternativa API ufficiale: serve lo SteamID64 (17 numeri) e una Steam Web API Key da <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noopener">steamcommunity.com/dev/apikey</a>, con profilo e dettagli dei giochi pubblici. La chiave è usata solo per questa richiesta e non viene salvata.</p>
+          <div class="row gap" style="margin-top:8px">
+            <input id="inputSteamId" class="input" placeholder="SteamID64 (17 numeri)" style="flex:1;min-width:220px">
+            <input id="inputSteamKey" type="password" class="input" placeholder="Steam Web API Key" style="flex:1;min-width:220px">
+            <button class="btn ghost" id="btnFetchSteamOwned">Importa tutta la libreria</button>
+          </div>
+          <p id="steamApiStatus" class="muted small">Nessuna password o chiave viene conservata: il server usa la chiave solo per chiamare l’API Steam e la risposta arriva al browser.</p>
+          <p id="steamFullStatus" class="muted small"></p>
         </article>
       </div>
 

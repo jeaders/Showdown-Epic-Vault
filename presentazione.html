@@ -98,7 +98,7 @@ footer a{color:var(--cyan);text-decoration:none;font-weight:700}
   <div class="hero">
     <span class="eyebrow"><i></i> EPIC + STEAM · PC CHECK</span>
     <h1>La tua libreria Epic/Steam,<br><span class="grad">verificata sul tuo PC.</span></h1>
-    <p class="lead">SHOWDOWN conta i tuoi giochi Epic/Steam, ti dice quali girano sul tuo computer e ti mostra trailer ufficiali, screenshot e requisiti minimi/consigliati <b style="color:#fff">prima</b> di installare. Include una sezione <b style="color:#fff">Free-to-play</b>.</p>
+    <p class="lead">SHOWDOWN conta i tuoi giochi Epic/Steam, ti dice quali girano sul tuo computer e ti mostra trailer ufficiali, screenshot e requisiti minimi/consigliati <b style="color:#fff">prima</b> di installare. Include una sezione <b style="color:#fff">Free-to-play</b> e una <b style="color:#fff">Nuove gratis</b> con feed Steam + Epic.</p>
     <div class="hero-actions">
       <a class="btn primary" href="index.html">▶ Apri SHOWDOWN</a>
       <a class="btn ghost" href="#screenshot">Vedi gli screenshot</a>
@@ -116,10 +116,10 @@ footer a{color:var(--cyan);text-decoration:none;font-weight:700}
   <section id="come-funziona">
     <p class="kicker">IN TRE PASSAGGI</p>
     <h2>Come <span class="grad">funziona</span></h2>
-    <p class="sub">Nessun login Epic serve — e nessuna password viene mai chiesta. I tuoi giochi arrivano dai file del Launcher sul tuo stesso PC.</p>
+    <p class="sub">Nessun login Epic/Steam serve per il flusso principale: i giochi arrivano dai file del Launcher o da una tua richiesta esplicita (script Steam sulla pagina licenze o Web API Key non salvata).</p>
     <div class="grid3">
       <article class="card"><div class="step-num">01</div><h3>Rileva il tuo PC</h3><p>SHOWDOWN identifica GPU, CPU, RAM e spazio del tuo sistema e li confronta in tempo reale con i requisiti di ogni gioco: ottimale, giocabile, con compromessi o non compatibile.</p></article>
-      <article class="card"><div class="step-num">02</div><h3>Importa Epic/Steam</h3><p>Con la scansione locale o la cartella dei manifesti del Launcher, la tua libreria vera entra in SHOWDOWN con un clic — conteggio, dimensioni e verdetti inclusi. Per Steam si leggono i manifesti dei giochi installati.</p></article>
+      <article class="card"><div class="step-num">02</div><h3>Importa Epic/Steam</h3><p>Con la scansione locale o la cartella dei manifesti del Launcher la libreria vera entra in SHOWDOWN con un clic. Per Steam puoi anche esportare <b>tutta</b> la libreria posseduta (anche non installata) con lo script della pagina licenze o con la Web API ufficiale, conservando gli AppID per copertine e requisiti.</p></article>
       <article class="card"><div class="step-num">03</div><h3>Guarda prima di installare</h3><p>Ogni scheda mostra trailer ufficiale, galleria di screenshot, caratteristiche del gameplay e la tabella requisiti minimi vs consigliati vs il tuo PC.</p></article>
     </div>
   </section>
@@ -138,7 +138,8 @@ footer a{color:var(--cyan);text-decoration:none;font-weight:700}
 
     <div class="grid3" style="margin-top:18px">
       <article class="card"><div class="ic">🆓</div><h3>Free-to-play</h3><p>Una sezione dedicata ai giochi gratuiti o free-to-play, con contatori di quelli nella libreria e quelli ottimali/giocabili sul tuo PC.</p></article>
-      <article class="card"><div class="ic">♠</div><h3>Steam installati</h3><p>Scansione dei manifesti <code>appmanifest_*.acf</code> e <code>libraryfolders.vdf</code>: solo giochi con <code>StateFlags</code> “Fully Installed”.</p></article>
+      <article class="card"><div class="ic">✨</div><h3>Nuove gratis</h3><p>Feed Steam + Epic con gratuiti/trending e promo/vault, date, verdetti e pulsante per aggiungere ogni gioco alla libreria. Cache di 20 minuti sul server locale.</p></article>
+      <article class="card"><div class="ic">♠</div><h3>Libreria Steam completa</h3><p>Manifesti per i giochi installati; script <code>AppID|Titolo</code> dalla pagina licenze o Web API ufficiale (SteamID64 + Key non salvata) per anche i non installati.</p></article>
     </div>
   </section>
 
@@ -155,7 +156,7 @@ footer a{color:var(--cyan);text-decoration:none;font-weight:700}
 
   <div class="cta">
     <h2>Pronto a vedere <span class="grad">i tuoi giochi</span>?</h2>
-    <p>Avvia SHOWDOWN in locale sul tuo PC: il server incluso serve il launcher, collega il feed dei trailer, trova da solo i manifesti Epic/Steam sul tuo disco e legge la libreria Steam dei giochi installati.</p>
+    <p>Avvia SHOWDOWN in locale sul tuo PC: il server incluso serve il launcher, collega il feed dei trailer e quello “Nuove gratis” Steam/Epic, trova da solo i manifesti Epic/Steam sul tuo disco e legge la libreria Steam dei giochi installati. Per la libreria Steam completa usa lo script o la Web API ufficiale dal passo 4 di Importa.</p>
     <div><span class="codechip">python server.py</span></div>
     <p class="small" style="color:var(--muted);font-size:.88rem;margin-top:10px">Poi apri <b style="color:#fff">http://127.0.0.1:8765/</b> nel browser.</p>
     <a class="btn primary" href="index.html">Apri SHOWDOWN</a>

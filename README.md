@@ -13,7 +13,7 @@
 
 <p align="center">
   Conta i tuoi giochi Epic/Steam, scopri <strong>quali girano sul tuo computer</strong> e guarda
-  <strong>trailer ufficiali, screenshot e requisiti minimi/consigliati</strong> prima di installare — tutto in un launcher gaming nel browser. Include una sezione <strong>Free-to-play</strong>.
+  <strong>trailer ufficiali, screenshot e requisiti minimi/consigliati</strong> prima di installare — tutto in un launcher gaming nel browser. Include una sezione <strong>Free-to-play</strong> e una <strong>Nuove gratis</strong> con feed Steam + Epic.
 </p>
 
 > **Progetto fan-made, non affiliato a Epic Games.** Epic Games, Epic Games Store e i nomi dei giochi sono marchi dei rispettivi proprietari. Requisiti minimi/consigliati dalle schede pubbliche dei publisher; trailer e screenshot dai feed pubblici Steam/YouTube dei rispettivi publisher.
@@ -48,6 +48,14 @@
 - Contatori: titoli totali, quelli nella tua libreria, quelli ottimali/giocabili sul tuo PC e spazio stimato.
 - I giochi F2P restano compatibili con i filtri Epic/Steam e con l’arricchimento da Steam.
 
+### Nuove gratis (Steam + Epic)
+
+- Sezione dedicata **Nuove gratis** (nav laterale, teaser in Home e contatori) alimentata da `GET /api/free-games`: 30 titoli Steam gratuiti/trending e le promozioni/vault Epic, con cache locale di 20 minuti.
+- Ogni scheda mostra copertina, store, data di uscita/durata della promozione, verdetto di compatibilità (se il gioco è nel catalogo) e pulsanti per aprire la pagina del store o **aggiungere** il titolo alla libreria. “In libreria” rimuove la voce.
+- I titoli Steam espongono l’AppID: se non sono nel catalogo vengono aggiunti come personalizzati con l’AppID, così il pulsante “Copertine e requisiti da Steam” può completarli.
+- Steam non espone uno storico “diventato gratis”: il feed usa la pagina gratuita/trending del store e mostra i gratuiti disponibili (incluse le demo quando proposte così). Epic espone promozioni e vault con date; per codici/vault serve il clic “Riscatta” sul link.
+- Il feed è letto dal server locale da fonti pubbliche; nessuna credenziale dell’utente è richiesta per questa sezione.
+
 ### Compatibilità PC automatica
 - **Rilevamento nel browser**: GPU (WebGL) classificata su un database da 60+ modelli con punteggio di potenza, core CPU, RAM, schermo, sistema operativo e spazio stimato.
 - **Precisione manuale assistita**: i browser nascondono il modello esatto di CPU e la RAM oltre 8 GB — selettori guidati per GPU, CPU, RAM (slider) e disco; i verdetti si ricalcolano all’istante.
@@ -66,6 +74,9 @@
 | **Scansione locale Steam (installati)** | Con il sito in locale via `server.py`: pulsante “Scansiona libreria Steam” — il server legge `appmanifest_*.acf` e `libraryfolders.vdf`, considerando solo `StateFlags` bit 4 (Fully Installed) e scartando bit 1/2048 |
 | **Cartella Manifests Epic** | Trascina i file `.item` da `C:\ProgramData\Epic\EpicGamesLauncher\Data\Manifests` (Windows) o seleziona la cartella col picker (supporta anche la scansione di cartelle trascinate) |
 | **File Steam** | Seleziona un o più `appmanifest_*.acf` dal picker: il browser legge appid/StateFlags e il nome dal feed Steam |
+| **Libreria Steam completa — script browser** | `Importa` → passo 4: copia lo script, incollalo nella Console su `store.steampowered.com/account/licenses/` (loggato) e scarica `steam-libreria.txt` con righe `AppID|Titolo`; trascina/importa il file. Preserva l’AppID per l’arricchimento. |
+| **Libreria Steam completa — API ufficiale** | `Importa` → passo 4: inserisci SteamID64 (17 numeri) e una Steam Web API Key (profilo/dettagli pubblici); il server chiama `IPlayerService/GetOwnedGames` e importa tutta la libreria posseduta, anche non installata. La chiave non viene salvata. |
+| **File `steam-libreria.txt`/JSON** | Righe `AppID|Titolo` oppure JSON con `appid`/`name`: il parser riconosce i due formati e conserva l’AppID Steam |
 | **File** | `.json` (export Legendary/Heroic, `installed.json`), `.txt`/`.csv`, pagina HTML salvata, manifesti singoli |
 | **Elenco incollato** | Un nome per riga, oppure separati da virgole/punto e virgola, direttamente nella textarea |
 
@@ -73,31 +84,31 @@
 
 Questa è la parte che crea più confusione, quindi è scritta senza giri di parole. **SHOWDOWN non ha un login Epic, di proposito:**
 
-1. **Epic non espone la libreria personale a terze parti.** Non esiste un’API pubblica che un sito come questo possa chiamare per dire “dammi i giochi dell’account di questo utente”. Senza quella API, un pulsante “login” non potrebbe comunque scaricare nessuna libreria. Steam non ha nemmeno un’API della libreria personale: per Steam si usano i manifesti locali dei giochi installati.
+1. **Epic non espone la libreria personale a terze parti.** Non esiste un’API pubblica che un sito come questo possa chiamare per dire “dammi i giochi dell’account di questo utente”. Steam non offre un login/OAuth per i siti terzi, ma la **Web API ufficiale** `IPlayerService/GetOwnedGames` può restituire la libreria completa se l’utente fornisce SteamID64 e una Steam Web API Key e il profilo/dettagli dei giochi sono pubblici. In alternativa lo script della pagina licenze legge la sessione del browser. Per i giochi installati si usano comunque i manifesti locali.
 2. **Un OAuth “vero” non è fattibile per questo progetto.** Richiederebbe un’app sviluppatore registrata e approvata da Epic, più un backend che custodisca il *client secret* (un sito statico non può nasconderlo nel codice pubblicato) — e anche così l’accesso sarebbe limitato ai prodotti registrati in quell’app/sandbox, non alla libreria personale di un utente. Per questo motivo il vecchio pulsante di login è stato **rimosso**: salvava solo un nome visualizzato e non trovava nessun gioco, generando confusione.
-3. **I giochi arrivano dai file sul tuo PC, non dai server Epic.** Scansione locale (`server.py`), manifesti `.item` del Launcher Epic, file esportati da Legendary/Heroic o elenco incollato: in tutti i casi sono **i tuoi file locali** a essere letti nel browser. Nessuna password, nessun token, nessun dato dell’account lascia il computer. Per Steam la scansione legge i `appmanifest_*.acf` dei giochi installati; per l’intera libreria Steam non installata usa la ricerca/aggiunta manuale dal catalogo.
-4. **Cosa trova la scansione:** i giochi registrati/installati dal Launcher Epic (o da Legendary/Heroic) o i giochi installati su Steam su quel PC. Per l’intera libreria cloud Epic, anche dei titoli mai installati su quel PC, usa l’esportazione di Legendary (`legendary list-games`) o Heroic e importa il JSON.
+3. **I giochi arrivano da file o da una richiesta dell’utente, non da un login implicito.** Scansione locale (`server.py`), manifesti `.item` del Launcher Epic, file esportati da Legendary/Heroic, elenco incollato, script della pagina licenze Steam o Web API Steam: in tutti i casi sono **i tuoi dati** a essere letti nel browser o dal server locale. Nessuna password Epic/Steam viene chiesta o conservata. Per Steam la scansione locale legge i `appmanifest_*.acf` dei giochi installati; la libreria completa (anche non installata) si ottiene con lo script `steam-libreria.txt` o con la Web API ufficiale usando SteamID64 + API Key (non salvate).
+4. **Cosa trova la scansione:** i giochi registrati/installati dal Launcher Epic (o da Legendary/Heroic) o i giochi installati su Steam su quel PC. Per l’intera libreria cloud Epic, anche dei titoli mai installati su quel PC, usa l’esportazione di Legendary (`legendary list-games`) o Heroic e importa il JSON. Per la libreria Steam completa usa il script della pagina licenze o la Web API ufficiale; la scansione locale resta la strada più rapida per i soli installati.
 
-In sintesi: **niente login e niente password; apri “Importa”, usa la scansione locale Steam/Epic o la cartella Manifests, e la tua libreria vera sostituisce quella dimostrativa.**
+In sintesi: **niente login e niente password; apri “Importa”, usa la scansione locale Steam/Epic, la cartella Manifests, lo script Steam o la Web API Steam per la libreria completa, e la tua vera collezione sostituisce quella dimostrativa.**
 
 ### Privacy e dati
 - **Tutto resta nel tuo browser** (localStorage): libreria, preferiti, spec PC, ultima sezione. Nessun account SHOWDOWN, nessun tracciamento.
-- SHOWDOWN **non ha un login Epic e non chiede credenziali o token**: Epic non espone la libreria personale a terze parti (vedi la sezione sopra); i giochi sono letti dai tuoi file locali, direttamente nel browser.
-- `server.py` è in ascolto solo su `127.0.0.1` (localhost) e fa da ponte verso i feed pubblici: nessun dato personale lascia il PC.
+- SHOWDOWN **non ha un login Epic e non chiede credenziali o token**: Epic non espone la libreria personale a terze parti (vedi la sezione sopra); i giochi sono letti dai tuoi file locali, direttamente nel browser. Per la libreria Steam completa puoi usare lo script della pagina licenze (nessun dato esce dal browser) oppure la Web API Steam con SteamID64 + API Key: la chiave è usata solo per la singola richiesta, non viene salvata e non viene scritta nei log.
+- `server.py` è in ascolto solo su `127.0.0.1` (localhost) e fa da ponte verso i feed pubblici e, se fornite, verso la Web API Steam: nessun dato personale lascia il PC, e la chiave Steam non è conservata. La sezione “Nuove gratis” usa solo feed pubblici.
 
 ---
 
 ## Avvio locale
 
-**Consigliato (con trailer Steam e scansione automatica del PC):**
+**Consigliato (con trailer Steam, scansione automatica del PC e feed “Nuove gratis”):**
 ```bash
 python server.py            # porta 8765 di default (python3 su macOS/Linux)
 python server.py 8080       # porta personalizzata
 # poi apri http://127.0.0.1:8765/
 ```
-Richiede solo Python 3 (libreria standard, nessuna installazione).
+Richiede solo Python 3 (libreria standard, nessuna installazione). Il feed “Nuove gratis” si aggiorna ogni 20 minuti; `/api/steam-owned` accetta una POST con SteamID64 e API Key per importare la libreria completa Steam.
 
-**Alternativa rapida:** apri `index.html` nel browser. Funziona tutto (libreria, requisiti, embed YouTube, import da file); mancano solo il ponte feed Steam multi-trailer e la scansione automatica del disco, che richiedono `server.py`.
+**Alternativa rapida:** apri `index.html` nel browser. Funziona tutto (libreria, requisiti, embed YouTube, import da file); mancano il ponte feed Steam multi-trailer, la scansione automatica del disco, il feed “Nuove gratis” e l’import via Web API Steam, che richiedono `server.py`.
 
 **Pagina di presentazione:** apri `presentazione.html` nel browser per una panoramica del progetto con banner, funzionalità e screenshot (si apre anche dal link nel footer del launcher).
 
@@ -112,12 +123,12 @@ index.html                  # interfaccia: sidebar, viste, modali, import
 presentazione.html          # pagina di presentazione del progetto (standalone)
 assets/css/style.css        # tema cyberpunk, animazioni, responsive
 assets/js/data.js           # catalogo 49 giochi Epic/Steam + requisiti + database GPU + trailer YouTube
-assets/js/app.js            # rilevamento PC, compatibilità, import Epic/Steam, media, Free-to-play
+assets/js/app.js            # rilevamento PC, compatibilità, import Epic/Steam, feed gratis, libreria Steam completa, media
 assets/images/logo.svg      # logo vettoriale (favicon)
 assets/images/logo.png      # logo 512px (sidebar, Open Graph)
 assets/images/banner.png    # banner repo/social 1280×640
 assets/screenshots/         # screenshot del sito usati in questo README
-server.py                   # server locale: feed Steam + scansione manifesti Epic/Steam (solo localhost)
+server.py                   # server locale: feed Steam/Epic gratis, scansione manifesti, Web API Steam (solo localhost)
 LICENSE                     # licenza MIT
 ```
 
