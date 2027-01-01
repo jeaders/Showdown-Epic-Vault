@@ -76,7 +76,7 @@
 | **File Steam** | Seleziona un o più `appmanifest_*.acf` dal picker: il browser legge appid/StateFlags e il nome dal feed Steam |
 | **Libreria Steam completa — script browser** | `Importa` → passo 4: copia lo script, incollalo nella Console su `store.steampowered.com/account/licenses/` (loggato) e scarica `steam-libreria.txt` con righe `AppID|Titolo`; trascina/importa il file. Preserva l’AppID per l’arricchimento. |
 | **Libreria Steam completa — API ufficiale** | `Importa` → passo 4: inserisci SteamID64 (17 numeri) e una Steam Web API Key (profilo/dettagli pubblici); il server chiama `IPlayerService/GetOwnedGames` e importa tutta la libreria posseduta, anche non installata. La chiave non viene salvata. |
-| **File `steam-libreria.txt`/JSON** | Righe `AppID|Titolo`, `bundle:ID|Titolo` o JSON con `appid`/`name`/`bundleId`/`bundle`: il parser riconosce i formati e conserva l’AppID Steam (i pacchetti diventano personalizzati o giochi del pacchetto) |
+| **File `steam-libreria.txt`/JSON** | Righe `AppID|Titolo`, `bundle:ID|Titolo`, `package:ID|Titolo` (o `sub:ID|Titolo`) o JSON con `appid`/`name`/`bundleId`/`bundle`/`packageId`/`package`: il parser riconosce i formati e conserva l’ID; pacchetti e bundle diventano voci personalizzate o il gioco del pacchetto |
 | **File** | `.json` (export Legendary/Heroic, `installed.json`), `.txt`/`.csv`, pagina HTML salvata, manifesti singoli |
 | **Elenco incollato** | Un nome per riga, oppure separati da virgole/punto e virgola, direttamente nella textarea |
 
