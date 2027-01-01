@@ -844,8 +844,8 @@ function importTitles(rawList,sourceLabel,opts){
   var addCustom=$("#chkCustom")?$("#chkCustom").checked:true;
   var seen={},added=[],already=[],customs=[],skipped=[];
   rawList.forEach(function(raw){
-    var steam=null, epicSlug=null, title;
-    if(raw&&typeof raw==="object"){ title=String(raw.title||raw.name||"").trim(); steam=raw.steam||null; epicSlug=raw.epicSlug||null; }
+    var steam=null, epicSlug=null, bundle=null, title;
+    if(raw&&typeof raw==="object"){ title=String(raw.title||raw.name||"").trim(); steam=raw.steam||null; epicSlug=raw.epicSlug||null; bundle=raw.bundle||null; }
     else title=String(raw||"").trim();
     if(title.length<2)return;
     var key=norm(title); if(seen[key])return; seen[key]=1;
@@ -859,6 +859,7 @@ function importTitles(rawList,sourceLabel,opts){
       var cg=makeCustom(title);
       if(opts.store)cg.store=opts.store;
       if(steam)cg.steam=parseInt(steam,10);
+      if(bundle)cg.bundle=parseInt(bundle,10);
       if(epicSlug)cg.epicSlug=epicSlug;
       if(inLibrary(cg.id))already.push(title);
       else{library.push(cg.id);customs.push(title)}
@@ -904,8 +905,11 @@ function parseSteamLibraryText(text){
           if(!x||typeof x!=="object")return;
           var t=x.title||x.name||x.AppName||x.displayName||x.game_title||"";
           var id=x.appid??x.appId??x.id??null;
+          var bid=x.bundleId??x.bundle??null;
           if(typeof id==="string"&&/^\d+$/.test(id))id=parseInt(id,10);
+          if(typeof bid==="string"&&/^\d+$/.test(bid))bid=parseInt(bid,10);
           if(t&&id)out.push({title:String(t).trim(),steam:id});
+          else if(t&&bid)out.push({title:String(t).trim(),bundle:bid});
           else if(t)out.push({title:String(t).trim(),steam:null});
         });
         if(out.length)return out;
@@ -914,6 +918,8 @@ function parseSteamLibraryText(text){
   }
   String(text||"").split(/\r?\n/).forEach(function(line){
     line=line.trim(); if(!line)return;
+    var bm=line.match(/^bundle:(\d{1,10})\s*\|\s*(.+)$/);
+    if(bm){out.push({title:bm[2].trim(),bundle:parseInt(bm[1],10)});return}
     var m=line.match(/^(\d{1,10})\s*\|\s*(.+)$/);
     if(m){out.push({title:m[2].trim(),steam:parseInt(m[1],10)});return}
     out.push({title:line,steam:null});
@@ -939,8 +945,9 @@ function extractSteamEntries(obj,out,depth){
   if(depth>6)return;
   if(Array.isArray(obj)){obj.forEach(function(v){extractSteamEntries(v,out,depth+1)});return}
   if(!obj||typeof obj!=="object")return;
-  var id=obj.appid??obj.appId??null, name=obj.title||obj.name||obj.AppName||obj.displayName||"";
+  var id=obj.appid??obj.appId??null, bid=obj.bundleId??obj.bundle??null, name=obj.title||obj.name||obj.AppName||obj.displayName||"";
   if(id&&/^\d+$/.test(String(id))&&String(name).trim()){out.push({title:String(name).trim(),steam:parseInt(id,10)});return}
+  if(bid&&/^\d+$/.test(String(bid))&&String(name).trim()){out.push({title:String(name).trim(),bundle:parseInt(bid,10)});return}
   Object.keys(obj).forEach(function(k){extractSteamEntries(obj[k],out,depth+1)});
 }
 function parseAnyFileText(name,text){
@@ -1249,34 +1256,39 @@ function bindEvents(){
   var STEAM_LIB_SNIPPET = `(async () => {
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const seen = new Map();
-  const add = (appid, title) => {
-    appid = String(appid || '').replace(/\\D/g, '');
-    if (!/^\\d{1,10}$/.test(appid)) return;
-    title = String(title || '').replace(/\\s+/g, ' ').trim();
+  const clean = t => String(t || '').replace(/\\s+/g, ' ').replace(/^(Rimuovi|Remove|Scarica|Download)\\s+/i, '').trim();
+  const add = (id, title, kind) => {
+    id = String(id || '').replace(/\\D/g, '');
+    if (!/^\\d{1,10}$/.test(id)) return;
+    title = clean(title);
     if (title.length < 2 || title.length > 160) return;
-    const prev = seen.get(appid);
-    if (!prev || title.length > prev.length) seen.set(appid, title);
+    const key = kind === 'bundle' ? 'b' + id : id;
+    const prev = seen.get(key);
+    if (!prev || title.length > prev.title.length) seen.set(key, {id, title, kind});
   };
   const harvest = () => {
-    document.querySelectorAll('a[href*="/app/"]').forEach(a => {
+    document.querySelectorAll('a[href*="/app/"], a[href*="/bundle/"]').forEach(a => {
       const href = a.getAttribute('href') || '';
-      const m = href.match(/\\/app\\/(\\d+)/);
-      if (!m) return;
-      let title = '';
+      const app = href.match(/\\/app\\/(\\d+)/);
+      const bundle = href.match(/\\/bundle\\/(\\d+)/);
       const tEl = a.querySelector('[class*="title" i], h1, h2, h3, h4, h5, h6');
+      let title = '';
       if (tEl && (tEl.innerText || tEl.textContent)) title = (tEl.innerText || tEl.textContent).split('\\n')[0];
       else if (a.innerText || a.textContent) title = (a.innerText || a.textContent).split('\\n')[0];
       else if (a.getAttribute('aria-label')) title = a.getAttribute('aria-label');
-      add(m[1], title);
+      if (app) add(app[1], title, 'app');
+      if (bundle) add(bundle[1], title, 'bundle');
     });
     document.querySelectorAll('tr').forEach(tr => {
-      const link = tr.querySelector('a[href*="/app/"]');
+      const link = tr.querySelector('a[href*="/app/"], a[href*="/bundle/"]');
       if (!link) return;
-      const m = (link.getAttribute('href') || '').match(/\\/app\\/(\\d+)/);
-      if (!m) return;
+      const href = link.getAttribute('href') || '';
+      const app = href.match(/\\/app\\/(\\d+)/);
+      const bundle = href.match(/\\/bundle\\/(\\d+)/);
       let title = ((link.innerText || link.textContent || '').split('\\n')[0] || '').trim();
       if (!title) title = (tr.innerText || tr.textContent || '').replace(/\\s+/g, ' ').slice(0, 160);
-      add(m[1], title);
+      if (app) add(app[1], title, 'app');
+      if (bundle) add(bundle[1], title, 'bundle');
     });
   };
   const scrollAll = () => {
@@ -1291,9 +1303,9 @@ function bindEvents(){
     if (seen.size === last) stable++; else { stable = 0; last = seen.size; }
   }
   harvest();
-  const lines = Array.from(seen.entries()).map(([id, title]) => id + '|' + title);
+  const lines = Array.from(seen.values()).map(x => (x.kind === 'bundle' ? 'bundle:' + x.id : x.id) + '|' + x.title);
   if (!lines.length) { console.log('SHOWDOWN: nessun gioco trovato. Apri https://store.steampowered.com/account/licenses/ mentre sei loggato.'); return []; }
-  console.log('SHOWDOWN: trovati ' + lines.length + ' giochi nella libreria:\\n' + lines.join('\\n'));
+  console.log('SHOWDOWN: trovati ' + lines.length + ' giochi/pacchetti nella libreria:\\n' + lines.join('\\n'));
   const blob = new Blob([lines.join('\\n')], { type: 'text/plain;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = 'steam-libreria.txt';
