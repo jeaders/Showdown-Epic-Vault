@@ -156,7 +156,7 @@ function isInstalled(g){
 var autoPC=lsGet(LS.pc,{cores:8,ram:16,os:"Windows",res:"—",gpuName:"Rilevamento…",gpuScore:40,rawGpu:"",storageGB:null,conn:""});
 var overrides=lsGet(LS.ov,{});
 var libFilter="all", libStore="all", catGenre="Tutti", catF2P=false, catSteam=false, searchQ="";
-var liveFreeState={games:[],loading:false,error:null,generatedAt:null,errors:[]};
+var liveFreeState={games:[],loading:false,error:null,generatedAt:null,errors:[],fallback:false};
 var redeemedMap=lsGet(LS.redeemed,{}); /* chiave slug/titolo Epic -> data (ISO) in cui l'utente l'ha segnato riscattato */
 function saveRedeemed(){lsSet(LS.redeemed,redeemedMap)}
 function redeemedKey(f){return (f&&f.slug)?("epic:"+f.slug):("epic:"+norm(f&&f.title||""))}
@@ -877,8 +877,8 @@ function importTitles(rawList,sourceLabel,opts){
   var addCustom=$("#chkCustom")?$("#chkCustom").checked:true;
   var seen={},added=[],already=[],customs=[],skipped=[];
   rawList.forEach(function(raw){
-    var steam=null, epicSlug=null, title, sources=null;
-    if(raw&&typeof raw==="object"){ title=String(raw.title||raw.name||"").trim(); steam=raw.steam||null; epicSlug=raw.epicSlug||null; sources=raw.sources||raw.source||null; }
+    var steam=null, epicSlug=null, bundle=null, packageId=null, title, sources=null;
+    if(raw&&typeof raw==="object"){ title=String(raw.title||raw.name||"").trim(); steam=raw.steam||null; epicSlug=raw.epicSlug||null; bundle=raw.bundle||null; packageId=raw.package||raw.packageId||raw.sub||raw.subId||null; sources=raw.sources||raw.source||null; }
     else title=String(raw||"").trim();
     if(title.length<2)return;
     var key=norm(title); if(seen[key])return; seen[key]=1;
@@ -894,6 +894,8 @@ function importTitles(rawList,sourceLabel,opts){
       var cg=makeCustom(title);
       if(opts.store)cg.store=opts.store;
       if(steam)cg.steam=parseInt(steam,10);
+      if(bundle)cg.bundle=parseInt(bundle,10);
+      if(packageId)cg.package=parseInt(packageId,10);
       if(epicSlug)cg.epicSlug=epicSlug;
       if(srcArr&&srcArr.length)cg.sources=srcArr;
       if(inLibrary(cg.id))already.push(title);
@@ -940,8 +942,14 @@ function parseSteamLibraryText(text){
           if(!x||typeof x!=="object")return;
           var t=x.title||x.name||x.AppName||x.displayName||x.game_title||"";
           var id=x.appid??x.appId??x.id??null;
+          var bid=x.bundleId??x.bundle??null;
+          var pid=x.packageId??x.package??x.subId??x.sub??null;
           if(typeof id==="string"&&/^\d+$/.test(id))id=parseInt(id,10);
+          if(typeof bid==="string"&&/^\d+$/.test(bid))bid=parseInt(bid,10);
+          if(typeof pid==="string"&&/^\d+$/.test(pid))pid=parseInt(pid,10);
           if(t&&id)out.push({title:String(t).trim(),steam:id});
+          else if(t&&bid)out.push({title:String(t).trim(),bundle:bid});
+          else if(t&&pid)out.push({title:String(t).trim(),package:pid});
           else if(t)out.push({title:String(t).trim(),steam:null});
         });
         if(out.length)return out;
@@ -950,6 +958,10 @@ function parseSteamLibraryText(text){
   }
   String(text||"").split(/\r?\n/).forEach(function(line){
     line=line.trim(); if(!line)return;
+    var bm=line.match(/^bundle:(\d{1,10})\s*\|\s*(.+)$/);
+    if(bm){out.push({title:bm[2].trim(),bundle:parseInt(bm[1],10)});return}
+    var pm=line.match(/^(package|sub):(\d{1,10})\s*\|\s*(.+)$/);
+    if(pm){out.push({title:pm[3].trim(),package:parseInt(pm[2],10)});return}
     var m=line.match(/^(\d{1,10})\s*\|\s*(.+)$/);
     if(m){out.push({title:m[2].trim(),steam:parseInt(m[1],10)});return}
     out.push({title:line,steam:null});
@@ -975,8 +987,10 @@ function extractSteamEntries(obj,out,depth){
   if(depth>6)return;
   if(Array.isArray(obj)){obj.forEach(function(v){extractSteamEntries(v,out,depth+1)});return}
   if(!obj||typeof obj!=="object")return;
-  var id=obj.appid??obj.appId??null, name=obj.title||obj.name||obj.AppName||obj.displayName||"";
+  var id=obj.appid??obj.appId??null, bid=obj.bundleId??obj.bundle??null, pid=obj.packageId??obj.package??obj.subId??obj.sub??null, name=obj.title||obj.name||obj.AppName||obj.displayName||"";
   if(id&&/^\d+$/.test(String(id))&&String(name).trim()){out.push({title:String(name).trim(),steam:parseInt(id,10)});return}
+  if(bid&&/^\d+$/.test(String(bid))&&String(name).trim()){out.push({title:String(name).trim(),bundle:parseInt(bid,10)});return}
+  if(pid&&/^\d+$/.test(String(pid))&&String(name).trim()){out.push({title:String(name).trim(),package:parseInt(pid,10)});return}
   Object.keys(obj).forEach(function(k){extractSteamEntries(obj[k],out,depth+1)});
 }
 function parseAnyFileText(name,text){
@@ -1284,34 +1298,43 @@ function bindEvents(){
   var STEAM_LIB_SNIPPET = `(async () => {
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const seen = new Map();
-  const add = (appid, title) => {
-    appid = String(appid || '').replace(/\\D/g, '');
-    if (!/^\\d{1,10}$/.test(appid)) return;
-    title = String(title || '').replace(/\\s+/g, ' ').trim();
+  const clean = t => String(t || '').replace(/\\s+/g, ' ').replace(/^(Rimuovi|Remove|Scarica|Download)\\s+/i, '').trim();
+  const add = (id, title, kind) => {
+    id = String(id || '').replace(/\\D/g, '');
+    if (!/^\\d{1,10}$/.test(id)) return;
+    title = clean(title);
     if (title.length < 2 || title.length > 160) return;
-    const prev = seen.get(appid);
-    if (!prev || title.length > prev.length) seen.set(appid, title);
+    const key = kind === 'bundle' ? 'b' + id : kind === 'package' ? 'p' + id : id;
+    const prev = seen.get(key);
+    if (!prev || title.length > prev.title.length) seen.set(key, {id, title, kind});
   };
   const harvest = () => {
-    document.querySelectorAll('a[href*="/app/"]').forEach(a => {
+    document.querySelectorAll('a[href*="/app/"], a[href*="/bundle/"], a[href*="/package/"], a[href*="/sub/"]').forEach(a => {
       const href = a.getAttribute('href') || '';
-      const m = href.match(/\\/app\\/(\\d+)/);
-      if (!m) return;
-      let title = '';
+      const app = href.match(/\\/app\\/(\\d+)/);
+      const bundle = href.match(/\\/bundle\\/(\\d+)/);
+      const pkg = href.match(/\\/package\\/(\\d+)/) || href.match(/\\/sub\\/(\\d+)/);
       const tEl = a.querySelector('[class*="title" i], h1, h2, h3, h4, h5, h6');
+      let title = '';
       if (tEl && (tEl.innerText || tEl.textContent)) title = (tEl.innerText || tEl.textContent).split('\\n')[0];
       else if (a.innerText || a.textContent) title = (a.innerText || a.textContent).split('\\n')[0];
       else if (a.getAttribute('aria-label')) title = a.getAttribute('aria-label');
-      add(m[1], title);
+      if (app) add(app[1], title, 'app');
+      if (bundle) add(bundle[1], title, 'bundle');
+      if (pkg) add(pkg[1], title, 'package');
     });
     document.querySelectorAll('tr').forEach(tr => {
-      const link = tr.querySelector('a[href*="/app/"]');
+      const link = tr.querySelector('a[href*="/app/"], a[href*="/bundle/"], a[href*="/package/"], a[href*="/sub/"]');
       if (!link) return;
-      const m = (link.getAttribute('href') || '').match(/\\/app\\/(\\d+)/);
-      if (!m) return;
+      const href = link.getAttribute('href') || '';
+      const app = href.match(/\\/app\\/(\\d+)/);
+      const bundle = href.match(/\\/bundle\\/(\\d+)/);
+      const pkg = href.match(/\\/package\\/(\\d+)/) || href.match(/\\/sub\\/(\\d+)/);
       let title = ((link.innerText || link.textContent || '').split('\\n')[0] || '').trim();
       if (!title) title = (tr.innerText || tr.textContent || '').replace(/\\s+/g, ' ').slice(0, 160);
-      add(m[1], title);
+      if (app) add(app[1], title, 'app');
+      if (bundle) add(bundle[1], title, 'bundle');
+      if (pkg) add(pkg[1], title, 'package');
     });
   };
   const scrollAll = () => {
@@ -1326,9 +1349,9 @@ function bindEvents(){
     if (seen.size === last) stable++; else { stable = 0; last = seen.size; }
   }
   harvest();
-  const lines = Array.from(seen.entries()).map(([id, title]) => id + '|' + title);
+  const lines = Array.from(seen.values()).map(x => (x.kind === 'bundle' ? 'bundle:' + x.id : x.kind === 'package' ? 'package:' + x.id : x.id) + '|' + x.title);
   if (!lines.length) { console.log('SHOWDOWN: nessun gioco trovato. Apri https://store.steampowered.com/account/licenses/ mentre sei loggato.'); return []; }
-  console.log('SHOWDOWN: trovati ' + lines.length + ' giochi nella libreria:\\n' + lines.join('\\n'));
+  console.log('SHOWDOWN: trovati ' + lines.length + ' giochi/pacchetti nella libreria:\\n' + lines.join('\\n'));
   const blob = new Blob([lines.join('\\n')], { type: 'text/plain;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = 'steam-libreria.txt';
@@ -1953,7 +1976,7 @@ function removeFromLibrary(id){
         '<div class="card-sub">'+storeTags+(g&&g.year?" · "+g.year:"")+(f.released&&f.store==="Steam"?" · uscito "+esc(f.released):"")+'</div>'+
         '<div class="card-tags">'+(note?'<span class="gtag">'+esc(note)+'</span>':"")+'</div>'+
         '<div class="free-meta">'+verdict+'<span class="muted small">'+esc(when)+'</span></div>'+
-        '<div class="card-foot"><span class="card-size"><b>'+(g?(g.size||"?"):"?")+'</b> GB</span>'+claim+addBtn+(f.store==="Epic"?'<button class="mini-btn'+(redeemed?" inlib":"")+'" data-live-redeemed="'+idx+'" title="Promemoria: segna che hai riscattato questo gioco gratis prima che scada">'+(redeemed?"✓ Riscattato":"Segna riscattato")+'</button>':"")+'</div>'+
+        '<div class="card-foot"><span class="card-size"><b>'+(g?(g.size||"?"):"?")+'</b> GB</span>'+claim+addBtn+(f.store==="Epic"&&f.freeUntil?'<button class="mini-btn'+(redeemed?" inlib":"")+'" data-live-redeemed="'+idx+'" title="Promemoria: segna che hai riscattato questo gioco gratis prima che scada">'+(redeemed?"✓ Riscattato":"Segna riscattato")+'</button>':"")+'</div>'+
       '</div></article>';
   }
   function renderLiveFree(){
@@ -1972,7 +1995,7 @@ function removeFromLibrary(id){
     }
     var upd=$("#liveFreeUpdated");
     var redeemedCount=epicItems.filter(function(x){return redeemedMap[redeemedKey(x.f)]}).length;
-    if(upd)upd.textContent=liveFreeState.generatedAt?("Aggiornato "+fmtDate(Date.parse(liveFreeState.generatedAt))+" · "+epicItems.length+" Epic · "+steamItems.length+" Steam"+(redeemedCount?" · ✓ "+redeemedCount+" riscatt"+(redeemedCount===1?"o segnato":"ati segnati"):"")+(liveFreeState.errors&&liveFreeState.errors.length?" · feed parziali":"")):(liveFreeState.error?"Feed non disponibile: avvia python server.py":"Si carica aprendo questa sezione (serve python server.py attivo).");
+    if(upd)upd.textContent=liveFreeState.fallback?("Feed offline (fallback catalogo): avvia python server.py per i gratis dal vivo"):liveFreeState.generatedAt?("Aggiornato "+fmtDate(Date.parse(liveFreeState.generatedAt))+" · "+epicItems.length+" Epic · "+steamItems.length+" Steam"+(redeemedCount?" · ✓ "+redeemedCount+" riscatt"+(redeemedCount===1?"o segnato":"ati segnati"):"")+(liveFreeState.errors&&liveFreeState.errors.length?" · feed parziali":"")):(liveFreeState.error?"Feed non disponibile: avvia python server.py":"Si carica aprendo questa sezione (serve python server.py attivo).");
   }
   async function fetchLiveFree(force){
     var btn=$("#btnRefreshLiveFree");
@@ -1983,12 +2006,18 @@ function removeFromLibrary(id){
       if(!r.ok)throw new Error("HTTP "+r.status);
       var data=await r.json();
       liveFreeState.games=Array.isArray(data.games)?data.games:[];
+      liveFreeState.fallback=false;
       liveFreeState.generatedAt=data.generatedAt||null;
       liveFreeState.errors=Array.isArray(data.errors)?data.errors:[];
       if(!liveFreeState.games.length)liveFreeState.error=(data.errors&&data.errors.length)?"Feed non raggiungibili: "+data.errors.join(" · "):"Nessun gioco gratis disponibile ora.";
     }catch(e){
-      liveFreeState.games=[];liveFreeState.errors=[];
-      liveFreeState.error="Non riesco a caricare i gratis: avvia <code>python server.py</code> per il feed online.";
+      liveFreeState.games=CATALOG.filter(function(g){return g.f2p}).map(function(g){
+        return {title:g.title,store:hasStore(g,"Steam")?"Steam":"Epic",appid:g.steam||null,slug:g.epicSlug||null,
+          image:coverUrl(g),released:null,demo:false,note:"Free-to-play del catalogo",status:"catalog",
+          codeRedemption:false,url:hasStore(g,"Steam")?steamUrl(g):("https://store.epicgames.com/p/"+(g.epicSlug||""))};
+      });
+      liveFreeState.errors=[];liveFreeState.fallback=true;liveFreeState.generatedAt=null;
+      liveFreeState.error="Feed online non raggiungibile: avvia python server.py per il feed dal vivo; mostro i free-to-play del catalogo.";
     }
     liveFreeState.loading=false;
     if(btn){btn.disabled=false;btn.innerHTML="🔄 Aggiorna gratis"}

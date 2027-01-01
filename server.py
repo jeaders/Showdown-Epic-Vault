@@ -794,27 +794,36 @@ class Handler(SimpleHTTPRequestHandler):
             return
         return super().do_GET()
 
+    def _json_error(self, status, message):
+        body = json.dumps({"ok": False, "error": message}, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
         if parsed.path != "/api/steam-owned":
-            self.send_error(404, "Non trovato")
+            self._json_error(404, "Non trovato")
             return
         try:
             length = int(self.headers.get("Content-Length") or 0)
         except ValueError:
             length = 0
         if length <= 0 or length > 8192:
-            self.send_error(400, "Body JSON obbligatorio (max 8 KB)")
+            self._json_error(400, "Body JSON obbligatorio (max 8 KB)")
             return
         try:
             payload = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
         except Exception:
-            self.send_error(400, "JSON non valido")
+            self._json_error(400, "JSON non valido")
             return
         steamid = str(payload.get("steamid") or "").strip()
         key = str(payload.get("api_key") or payload.get("key") or "").strip()
         if not (steamid.isdigit() and len(steamid) == 17) or not key:
-            self.send_error(400, "Servono SteamID64 (17 numeri) e Steam Web API Key")
+            self._json_error(400, "Servono SteamID64 (17 numeri) e Steam Web API Key")
             return
         url = ("https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?key="
                + urllib.parse.quote(key, safe="") + "&steamid=" + steamid
@@ -824,7 +833,7 @@ class Handler(SimpleHTTPRequestHandler):
             with urllib.request.urlopen(req, timeout=25) as resp:
                 data = json.loads(resp.read().decode("utf-8", "ignore"))
         except Exception:
-            self.send_error(502, "Steam API non raggiungibile o chiave non valida")
+            self._json_error(502, "Steam API non raggiungibile o chiave non valida")
             return
         games = []
         for g in ((data.get("response") or {}).get("games") or []):
