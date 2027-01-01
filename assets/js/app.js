@@ -132,7 +132,7 @@ var overrides=lsGet(LS.ov,{});
 var libFilter="all", libStore="all", catGenre="Tutti", catF2P=false, catSteam=false, searchQ="";
 var onlyReal=false;
 var mediaCache={};
-var freeState={games:[],loading:false,error:null,generatedAt:null,errors:[]};
+var freeState={games:[],loading:false,error:null,generatedAt:null,errors:[],fallback:false};
 var heroTimer=null, heroIdx=0, heroGames=[];
 
 function saveLib(){lsSet(LS.lib,library)}
@@ -1922,8 +1922,8 @@ function removeFromLibrary(id){
   if($("#freeEpic"))$("#freeEpic").textContent=epic;
   if($("#freeMine"))$("#freeMine").textContent=mine;
   if($("#navFreeCount"))$("#navFreeCount").textContent=total;
-  if($("#freeUpdated"))$("#freeUpdated").textContent=freeState.generatedAt?("Aggiornato: "+fmtDate(Date.parse(freeState.generatedAt))):(freeState.error?"Feed non disponibile":"Feed non ancora caricato");
-  if($("#freeResultLine"))$("#freeResultLine").textContent=total+" gratuiti · "+epic+" Epic · "+steam+" Steam · "+mine+" in libreria"+(freeState.errors&&freeState.errors.length?" · feed parziali":"");
+  if($("#freeUpdated"))$("#freeUpdated").textContent=freeState.generatedAt?("Aggiornato: "+fmtDate(Date.parse(freeState.generatedAt))):(freeState.fallback?"Feed offline (fallback catalogo)":(freeState.error?"Feed non disponibile":"Feed non ancora caricato"));
+  if($("#freeResultLine"))$("#freeResultLine").textContent=total+" gratuiti · "+epic+" Epic · "+steam+" Steam · "+mine+" in libreria"+(freeState.errors&&freeState.errors.length?" · feed parziali":"")+(freeState.fallback?" · fallback catalogo":"");
 }
 
 async function fetchFreeGames(silent){
@@ -1937,10 +1937,17 @@ async function fetchFreeGames(silent){
       freeState.games=Array.isArray(data.games)?data.games:[];
       freeState.generatedAt=data.generatedAt||null;
       freeState.errors=Array.isArray(data.errors)?data.errors:[];
+      freeState.fallback=false;
       if(!freeState.games.length)freeState.error=(data.errors&&data.errors.length)?"Feed non raggiungibili: "+data.errors.join(" · "):"Nessun gioco gratis disponibile ora.";
     }catch(e){
-      freeState.games=[];freeState.errors=[];
-      freeState.error="Non riesco a caricare i gratis: avvia <code>python server.py</code> per il feed online.";
+      freeState.games=CATALOG.filter(function(g){return g.f2p}).map(function(g){
+        return {title:g.title,store:hasStore(g,"Steam")?"Steam":"Epic",appid:g.steam||null,
+          image:coverUrl(g),released:null,demo:false,note:"Free-to-play del catalogo",
+          status:"free-now",codeRedemption:false,url:hasStore(g,"Steam")?steamUrl(g):("https://store.epicgames.com/p/"+(g.epicSlug||""))};
+      });
+      freeState.errors=[];
+      freeState.fallback=true;
+      freeState.error="Feed online non raggiungibile: avvia <code>python server.py</code> per le novità Steam/Epic. Mostro i free-to-play del catalogo.";
     }
     freeState.loading=false;
     if(btn){btn.disabled=false;btn.innerHTML="🔄 Aggiorna gratis"}
