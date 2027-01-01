@@ -246,13 +246,15 @@
           <p class="muted small">Su Windows apri questa cartella in Esplora file, seleziona <b>tutti i file</b> e trascinali qui (o usa il pulsante e scegli la cartella):</p>
           <code class="path">C:\ProgramData\Epic\EpicGamesLauncher\Data\Manifests</code>
           <p class="muted small">Su Linux (Legendary/Heroic): <code>~/.config/legendary/manifests</code> · Epic/GOG via Heroic: <code>~/.config/heroic/</code></p>
-          <button class="btn primary block" id="btnLocalScan">⚡ Scansiona automaticamente il mio PC</button>
+          <button class="btn primary block" id="btnUnifiedScan">⚡ Scansiona Epic + Steam (con anteprima)</button>
+          <button class="btn ghost block" id="btnLocalScan">Scansiona solo Epic (manifesti e cache del Launcher)</button>
+          <p class="muted small" id="unifiedScanStatus"></p>
           <p class="muted small">Solo in locale, con il sito aperto via <code>python server.py</code>: il server legge da solo i manifesti Epic/Legendary/Heroic sul tuo disco e, se hai fatto login nel nuovo Launcher Epic v2, anche la <b>cache della tua libreria posseduta</b> (<code>com.epicgames.eglv2</code>). Se apri il file senza server, questa scansione non è disponibile: usa trascinamento o picker qui sotto (stesso contenuto).</p>
           <div class="row gap" style="margin-top:8px">
             <button class="btn ghost" id="btnSyncLib">🔄 Aggiorna da Launcher (sync)</button>
             <button class="btn ghost" id="btnEnrichSteam">🖼️ Copertine e requisiti da Steam</button>
           </div>
-          <p class="muted small">Sync: rilegge la cache del Launcher, aggiunge i giochi nuovi e rimuove quelli non più posseduti. Steam: per i personalizzati cerca copertina e requisiti veri (match esatto per titolo) — niente più “SPEC DA VERIFICARE” per quei giochi.</p>
+          <p class="muted small">Sync (Launcher e Steam): rilegge le cache, mostra prima un’anteprima di giochi aggiunti/rimossi e applica solo dopo la tua conferma; prima di ogni applicazione viene salvata una copia ripristinabile con il pulsante in fondo a questa sezione. Steam: per i personalizzati cerca copertina e requisiti veri (match esatto per titolo) — niente più “SPEC DA VERIFICARE” per quei giochi.</p>
           <div class="row gap" style="margin-top:8px;align-items:center">
             <label class="muted small" for="bulkPreset">Fascia per i senza-dati:</label>
             <select id="bulkPreset" class="select"><option value="leggero">Leggero</option><option value="medio" selected>Medio</option><option value="impegnante">Impegnante</option><option value="ultra">Ultra</option></select>
@@ -278,7 +280,7 @@
           <p class="muted small">Come per Epic (cache del Launcher v2), con <code>server.py</code> attivo la scansione legge le <b>cache locali del client Steam già loggato</b> su questo PC: i manifesti <code>appmanifest_*.acf</code> (che dicono anche quali sono <b>installati</b>, <code>StateFlags</code> bit 4), la sezione <code>apps</code> di <code>userdata/&lt;account&gt;/config/localconfig.vdf</code> e le locandine in <code>appcache/librarycache/</code>. Risultato: <b>tutti i giochi posseduti dall’account loggato, anche quelli mai installati qui</b> — nessuna password e nessuna API Key. Se un gioco appena comprato non compare ancora, apri una volta la Libreria in Steam (lascia che il client scarichi la sua cache) e riprova.</p>
           <button class="btn primary block" id="btnSteamScan">🖥️ Scansiona libreria Steam</button>
           <div class="row gap" style="margin-top:8px;align-items:center">
-            <button class="btn ghost" id="btnSyncSteam">🔄 Aggiorna libreria da Steam</button>
+            <button class="btn ghost" id="btnSyncSteam">🔄 Aggiorna libreria da Steam (con anteprima)</button>
             <label class="btn ghost sm">📁 Scegli manifesti .acf<input type="file" id="inputSteamFiles" accept=".acf" multiple hidden></label>
           </div>
           <p id="steamStatus" class="muted small">Serve <code>python server.py</code> attivo e Steam installato con il tuo account loggato almeno una volta su questo PC (come per la cache Epic: se il client non ha mai scaricato la libreria, aprila una volta in Steam e riprova). I giochi marcati installati sono quelli con manifesto <code>Fully Installed</code>; gli altri sono posseduti ma non installati.</p>
@@ -326,6 +328,8 @@
         <span class="muted">.item · .json · .txt · .csv · .html — li analizziamo subito, senza caricarli su alcun server</span>
       </div>
 
+      <div class="panel" id="syncUndoPanel" hidden><h3>Copia prima dell’ultima sincronizzazione</h3><p class="muted small" id="syncUndoText"></p><button class="btn ghost" id="btnUndoSync">↩ Ripristina la libreria precedente</button></div>
+
       <div class="panel" id="importReportPanel" hidden><h3>Esito importazione</h3><div id="importReport"></div></div>
 
       <div class="panel-grid">
@@ -341,6 +345,15 @@
       <span>© 2026 Alex Mirici — Web Developer · Licenza MIT</span>
     </footer>
   </main>
+</div>
+
+<!-- SYNC PREVIEW MODAL -->
+<div class="modal-wrap" id="syncPreviewModal" hidden>
+  <div class="modal-backdrop" data-close-sync-preview></div>
+  <div class="modal" role="dialog" aria-label="Anteprima sincronizzazione">
+    <button class="modal-x" data-close-sync-preview aria-label="Chiudi">✕</button>
+    <div id="syncPreviewContent"></div>
+  </div>
 </div>
 
 <!-- DETAIL MODAL -->

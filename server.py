@@ -279,7 +279,7 @@ def _steam_names_batch(appids):
                     cache[aid] = name
     return {a: cache[a] for a in appids if a in cache}
 
-def scan_steam_library():
+def scan_steam_library(resolve_names=True):
     """Legge la libreria Steam posseduta dalle cache locali del client loggato,
     SENZA chiave API e senza password — come la scansione Epic v2:
       * manifesti appmanifest_*.acf (StateFlags bit 4 = installato);
@@ -389,8 +389,9 @@ def scan_steam_library():
                 if account32 and len(parts) >= 3 and parts[-2] != account32:
                     continue
                 note(parts[-1], "stats")
-    # nomi per gli AppID senza titolo dai manifesti
-    unnamed = [a for a, v in by_id.items() if not v["name"]]
+    # nomi per gli AppID senza titolo dai manifesti (saltati nella scansione
+    # leggera automatica all'avvio: li risolve la scansione manuale completa)
+    unnamed = [a for a, v in by_id.items() if not v["name"]] if resolve_names else []
     if unnamed:
         for aid, nm in _steam_names_batch(unnamed).items():
             by_id[aid]["name"] = nm
@@ -649,7 +650,8 @@ class Handler(SimpleHTTPRequestHandler):
             self.wfile.write(body)
             return
         if parsed.path == "/api/steam-scan":
-            apps,checked,dirs,meta=scan_steam_library()
+            lite = (urllib.parse.parse_qs(parsed.query).get("lite") or [""])[0] == "1"
+            apps,checked,dirs,meta=scan_steam_library(resolve_names=not lite)
             body=json.dumps({"apps":apps,"names":[a.get("name") or "" for a in apps if a.get("name")],"installed":[a["appid"] for a in apps if a.get("installed")],"appIds":{a["name"]:a["appid"] for a in apps if a.get("name")},"dirs":dirs,"checked":checked,"meta":meta},ensure_ascii=False).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type","application/json; charset=utf-8")

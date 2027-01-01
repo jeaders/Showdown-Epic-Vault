@@ -10,7 +10,7 @@ var GPU_DB=window.SHOWDOWN_GPU_DB||[];
 var CPU_PRESETS=window.SHOWDOWN_CPU_PRESETS||[];
 var YT_MAP=window.SHOWDOWN_YT||{};
 CATALOG.forEach(function(g){ if(YT_MAP[g.id]) g.yt=YT_MAP[g.id]; });
-var LS={lib:"showdown_lib_v1",custom:"showdown_custom_v1",fav:"showdown_fav_v1",pc:"showdown_pc_auto_v1",ov:"showdown_pc_ov_v1",view:"showdown_view_v1",profiles:"showdown_pc_profiles_v1",checked:"showdown_checked_v1",scan:"showdown_scan_v1",epic:"showdown_epic_apps_v1",inst:"showdown_installed_v1",steam:"showdown_steam_apps_v1",instSteam:"showdown_steam_installed_v1",steamScan:"showdown_steam_scan_v1",srcs:"showdown_sources_v1",redeemed:"showdown_redeemed_v1"};
+var LS={lib:"showdown_lib_v1",custom:"showdown_custom_v1",fav:"showdown_fav_v1",pc:"showdown_pc_auto_v1",ov:"showdown_pc_ov_v1",view:"showdown_view_v1",profiles:"showdown_pc_profiles_v1",checked:"showdown_checked_v1",scan:"showdown_scan_v1",epic:"showdown_epic_apps_v1",inst:"showdown_installed_v1",steam:"showdown_steam_apps_v1",instSteam:"showdown_steam_installed_v1",steamScan:"showdown_steam_scan_v1",srcs:"showdown_sources_v1",redeemed:"showdown_redeemed_v1",syncBackup:"showdown_sync_backup_v1",scanReport:"showdown_scan_report_v1"};
 function lsGet(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function lsDel(k){try{localStorage.removeItem(k)}catch(e){}}
@@ -1678,41 +1678,171 @@ function bindEvents(){
     if(!r.ok)throw new Error("endpoint assente");
     return r.json();
   }
+
+  /* ---------------- SYNC SICURA: anteprima, copia di ripristino, report salvati ---------------- */
+  var pendingSync=null;
+  function snapshotBeforeSync(label){
+    lsSet(LS.syncBackup,{at:new Date().toISOString(),label:label||"prima della sincronizzazione",lib:library.slice(),custom:JSON.parse(JSON.stringify(customGames)),sources:JSON.parse(JSON.stringify(gameSources))});
+    showSyncUndoPanel();
+  }
+  function showSyncUndoPanel(){
+    var b=lsGet(LS.syncBackup,null); var panel=$("#syncUndoPanel"); if(!panel||!b)return;
+    panel.hidden=false;
+    var t=$("#syncUndoText");
+    if(t)t.textContent="Copia salvata il "+fmtDate(Date.parse(b.at))+" ("+(b.label||"")+") con "+((b.lib||[]).length)+" giochi. Se l’ultima sincronizzazione ha rimosso qualcosa che non dovevi perdere, ripristina la libreria com’era.";
+  }
+  function restoreSyncBackup(){
+    var b=lsGet(LS.syncBackup,null); if(!b){toast("Nessuna copia di ripristino disponibile.","warn");return}
+    if(!confirm("Ripristinare la libreria alla copia di "+fmtDate(Date.parse(b.at))+"? Le modifiche fatte dopo la sincronizzazione andranno perse."))return;
+    library=(b.lib||[]).slice(); customGames=b.custom||{}; gameSources=b.sources||{}; installedSet=null; installedSteamSet=null;
+    saveLib(); saveCustom(); saveSources(); lsDel(LS.syncBackup);
+    var panel=$("#syncUndoPanel"); if(panel)panel.hidden=true;
+    renderAll(); toast("Libreria ripristinata alla copia prima della sincronizzazione.","ok");
+  }
+  function syncAddedTitles(entriesTitles,removedIds){
+    var removedSet={}; (removedIds||[]).forEach(function(id){removedSet[id]=1});
+    var libNorms={}; allLibraryGames().forEach(function(g){if(!removedSet[g.id])libNorms[norm(g.title)]=1});
+    var seen={},out=[];
+    entriesTitles.forEach(function(t){var k=norm(t); if(!libNorms[k]&&!seen[k]){seen[k]=1;out.push(t);}});
+    return out;
+  }
+  function epicSyncPreview(data){
+    var names=(data&&data.names)||[];
+    var instNorms={}; (data.installed||[]).forEach(function(n){instNorms[norm(n)]=1});
+    var entries=names.map(function(n){return {title:n,sources:[instNorms[norm(n)]?"epic-manifest":"epic-cache"]}});
+    var newNorms={}; names.forEach(function(n){newNorms[norm(n)]=1});
+    var prev=lsGet(LS.scan,null);
+    var removedIds=[],removedTitles=[];
+    if(Array.isArray(prev)&&prev.length){
+      var prevNorms={}; prev.forEach(function(n){prevNorms[norm(n)]=1});
+      library.forEach(function(id){
+        var g=getGame(id);
+        if(g&&prevNorms[norm(g.title)]&&!newNorms[norm(g.title)]){removedIds.push(id);removedTitles.push(g.title);}
+      });
+    }
+    return {kind:"Epic (Launcher)",names:names,entries:entries,removedIds:removedIds,removedTitles:removedTitles,
+      addedTitles:syncAddedTitles(names,removedIds),installedCount:(data.installed||[]).length,
+      summary:names.length+" giochi trovati nei manifesti/cache Epic ("+((data.installed||[]).length)+" installati)."};
+  }
+  function steamSyncPreview(data){
+    var apps=(data&&data.apps)||[];
+    var ids=apps.map(function(a){return String(a.appid)});
+    var installedCount=apps.filter(function(a){return a.installed}).length;
+    var entries=apps.filter(function(a){return a.name}).map(function(a){return {title:a.name,steam:parseInt(a.appid,10),sources:a.sources||[]}});
+    var unnamed=(data&&data.meta&&data.meta.unnamed!=null)?data.meta.unnamed:apps.filter(function(a){return !a.name}).length;
+    var prev=lsGet(LS.steamScan,null);
+    var removedIds=[],removedTitles=[];
+    if(Array.isArray(prev)&&prev.length){
+      var prevSet={}; prev.forEach(function(x){prevSet[String(x)]=1});
+      var newSet={}; ids.forEach(function(x){newSet[x]=1});
+      library.forEach(function(id){
+        var g=getGame(id);
+        if(g&&g.custom&&g.steam&&prevSet[String(g.steam)]&&!newSet[String(g.steam)]){removedIds.push(id);removedTitles.push(g.title);}
+      });
+    }
+    return {kind:"Steam (client loggato)",ids:ids,entries:entries,installedCount:installedCount,unnamed:unnamed,
+      sourcesCounts:(data&&data.meta&&data.meta.sources)||{},removedIds:removedIds,removedTitles:removedTitles,
+      addedTitles:syncAddedTitles(entries.map(function(e){return e.title}),removedIds),
+      summary:ids.length+" giochi posseduti trovati nelle cache Steam ("+installedCount+" installati, "+(ids.length-installedCount)+" non installati)"+(unnamed?", "+unnamed+" senza nome non importati (offline?): riprova con internet.":".")};
+  }
+  function syncSectionHTML(p){
+    function list(arr,label){
+      if(!arr.length)return "";
+      var h='<p class="muted small" style="margin-top:10px"><b>'+esc(label)+':</b></p><div class="report-list">'+arr.slice(0,25).map(function(t){return '<div class="report-item">'+esc(t)+'</div>'}).join("")+'</div>';
+      if(arr.length>25)h+='<p class="muted small">…e altri '+(arr.length-25)+'</p>';
+      return h;
+    }
+    var h='<h4 class="mini-h" style="margin-top:14px">'+esc(p.kind)+'</h4>';
+    if(p.note)return h+'<p class="muted small">'+esc(p.note)+'</p>';
+    h+='<p class="muted small">'+esc(p.summary)+'</p>';
+    h+=list(p.addedTitles,"Verranno aggiunti alla libreria");
+    h+=list(p.removedTitles,"Verranno rimossi dalla tua libreria SHOWDOWN (non da Epic/Steam)");
+    if(!p.addedTitles.length&&!p.removedTitles.length)h+='<p class="muted small">Nessuna modifica: la tua libreria è già allineata.</p>';
+    return h;
+  }
+  function openSyncPreview(sections,onApply){
+    pendingSync={onApply:onApply};
+    var c=$("#syncPreviewContent"); if(!c)return;
+    c.innerHTML='<h3 style="margin-top:0">Anteprima sincronizzazione</h3><p class="muted small">Nessuna modifica è stata ancora applicata. Controlla cosa verrà aggiunto e cosa verrà rimosso dalla tua libreria SHOWDOWN, poi conferma o annulla. Prima dell’applicazione viene comunque salvata una copia ripristinabile.</p>'+sections.map(syncSectionHTML).join("")+'<div class="row gap" style="margin-top:16px"><button class="btn ghost" data-close-sync-preview>Annulla, non applicare</button><button class="btn primary" data-confirm-sync>Applica modifiche</button></div>';
+    var m=$("#syncPreviewModal"); if(m)m.hidden=false;
+  }
+  function closeSyncPreview(apply){
+    var m=$("#syncPreviewModal"); if(m)m.hidden=true;
+    if(apply&&pendingSync){
+      snapshotBeforeSync("prima della sincronizzazione");
+      try{pendingSync.onApply();}
+      catch(e){showSyncUndoPanel(); toast("Errore durante l’applicazione della sincronizzazione: puoi ripristinare la copia dal pannello in Importa.","bad");}
+    }
+    pendingSync=null;
+  }
+  function applyEpicPreview(p){
+    p.removedIds.forEach(function(id){library=library.filter(function(x){return x!==id}); if(customGames[id])delete customGames[id];});
+    saveLib(); saveCustom();
+    lsSet(LS.scan,p.names);
+    importTitles(p.entries,"aggiornamento dal Launcher (con anteprima)");
+  }
+  function renderSteamScanReport(report){
+    var st=report&&report.steam; var el=$("#steamStatus"); if(!el||!st)return;
+    var srcTxt=(st.sources&&Object.keys(st.sources).length)?(" · fonti: "+Object.keys(st.sources).map(function(k){return (SOURCE_LABELS[k]||k)+" ×"+st.sources[k]}).join(", ")):"";
+    el.innerHTML="Ultima scansione Steam ("+fmtDate(Date.parse(st.at))+"): <b>"+st.owned+" posseduti</b> ("+st.installed+" installati, "+(st.owned-st.installed)+" non installati)"+srcTxt+(st.unnamed?". "+st.unnamed+" senza nome non importati (offline?): riprova la scansione con internet.":"")+". I giochi trovati solo nelle locandine (<i>locandine Steam</i>) sono probabili: se non li possiedi, rimuovili dalla libreria.";
+  }
+  function renderUnifiedScanReport(report){
+    var el=$("#unifiedScanStatus"); if(!el||!report)return;
+    var parts=[];
+    if(report.epic)parts.push("Epic: "+report.epic.found+" trovati ("+report.epic.installed+" installati)");
+    if(report.steam)parts.push("Steam: "+report.steam.owned+" posseduti ("+report.steam.installed+" installati)");
+    if(!parts.length)return;
+    var at=report.at||(report.epic&&report.epic.at)||(report.steam&&report.steam.at);
+    el.textContent="Ultima scansione ("+fmtDate(Date.parse(at))+"): "+parts.join(" · ")+". Le sincronizzazioni passano sempre dall’anteprima.";
+  }
+  function writeSteamScanReport(p){
+    var r=lsGet(LS.scanReport,{})||{};
+    r.at=new Date().toISOString();
+    r.steam={at:r.at,owned:p.ids.length,installed:p.installedCount,unnamed:p.unnamed,sources:p.sourcesCounts||{}};
+    lsSet(LS.scanReport,r);
+    renderSteamScanReport(r); renderUnifiedScanReport(r);
+  }
+  function saveEpicScanReport(p){
+    var r=lsGet(LS.scanReport,{})||{};
+    r.at=new Date().toISOString();
+    r.epic={at:r.at,found:p.names.length,installed:p.installedCount,added:p.addedTitles.length,removed:p.removedTitles.length};
+    lsSet(LS.scanReport,r);
+    renderUnifiedScanReport(r);
+  }
+  function applySteamPreview(p){
+    p.removedIds.forEach(function(id){library=library.filter(function(x){return x!==id}); if(customGames[id])delete customGames[id];});
+    saveLib(); saveCustom();
+    lsSet(LS.steamScan,p.ids);
+    importTitles(p.entries,"scansione Steam locale ("+p.entries.length+" con nome, "+p.installedCount+" installati)",{store:"Steam"});
+    writeSteamScanReport(p);
+  }
+  function enrichAfterSync(){
+    var ebS=$("#btnEnrichSteam"); if(ebS&&!ebS.disabled)enrichFromSteam(ebS,true);
+  }
+
   async function syncFromLauncher(btn){
     var old=btn.innerHTML; btn.disabled=true; btn.innerHTML="Aggiornamento da Launcher…";
     try{
       var data=await fetchLauncherScan();
       rememberEpicApps(data);
       var names=(data&&data.names)||[];
-      if(!names.length){toast("Cache del Launcher vuota o non trovata: apri il Launcher Epic, fai login e attendi il caricamento della libreria, poi riprova.","warn");btn.disabled=false;btn.innerHTML=old;return}
-      var newNorms={}; names.forEach(function(n){newNorms[norm(n)]=1});
-      var prev=lsGet(LS.scan,null);
-      var removed=[];
-      if(Array.isArray(prev)&&prev.length){
-        var prevNorms={}; prev.forEach(function(n){prevNorms[norm(n)]=1});
-        library.slice().forEach(function(id){
-          var g=getGame(id);
-          if(g&&prevNorms[norm(g.title)]&&!newNorms[norm(g.title)]){
-            library=library.filter(function(x){return x!==id});
-            if(g.custom)delete customGames[id];
-            removed.push(g.title);
-          }
+      if(!names.length){
+        toast("Cache del Launcher vuota o non trovata: apri il Launcher Epic, fai login e attendi il caricamento della libreria, poi riprova.","warn");
+      }else{
+        var p=epicSyncPreview(data);
+        openSyncPreview([p],function(){
+          applyEpicPreview(p); saveEpicScanReport(p);
+          if(p.removedTitles.length)toast("Sync Epic applicata: rimossi "+p.removedTitles.length+" giochi non più nella libreria Epic ("+p.removedTitles.slice(0,4).join(", ")+(p.removedTitles.length>4?"…":"")+"). Copia di ripristino disponibile in Importa.","warn");
+          enrichAfterSync();
         });
       }
-      saveLib(); saveCustom();
-      lsSet(LS.scan,names);
-      rememberEpicApps(data);
-      var instNorms={}; (data.installed||[]).forEach(function(n){instNorms[norm(n)]=1});
-      importTitles(names.map(function(n){return {title:n,sources:[instNorms[norm(n)]?"epic-manifest":"epic-cache"]}}),"aggiornamento dal Launcher");
-      if(removed.length)toast("Sync: rimossi "+removed.length+" giochi non più nella libreria Epic ("+removed.slice(0,4).join(", ")+(removed.length>4?"…":"")+").","warn");
-      var ebS=$("#btnEnrichSteam"); if(ebS)enrichFromSteam(ebS,true);
     }catch(e){
       toast("Aggiornamento disponibile solo in locale con <b>python3 server.py</b>.","bad");
     }
     btn.disabled=false; btn.innerHTML=old;
   }
-  async function fetchSteamScan(){
-    var r=await fetch("/api/steam-scan");
+  async function fetchSteamScan(lite){
+    var r=await fetch("/api/steam-scan"+(lite?"?lite=1":""));
     if(!r.ok)throw new Error("endpoint assente");
     return r.json();
   }
@@ -1760,44 +1890,59 @@ function bindEvents(){
   async function syncFromSteam(btn){
     var old=btn.innerHTML; btn.disabled=true; btn.innerHTML="Scansione libreria Steam…";
     try{
-      var data=await fetchSteamScan();
+      var data=await fetchSteamScan(false);
       rememberSteamApps(data);
       /* data.apps = TUTTI i posseduti trovati nelle cache del client loggato
          (installati e non). data.installed (solo AppID installati) resta in
          rememberSteamApps per il filtro "Installati" della libreria. */
-      var apps=data.apps||[];
-      var ids=apps.map(function(a){return String(a.appid)});
-      var installedCount=apps.filter(function(a){return a.installed}).length;
-      var entries=apps.filter(function(a){return a.name}).map(function(a){return {title:a.name,steam:parseInt(a.appid,10),sources:a.sources||[]}});
-      if(!entries.length){
+      var p=steamSyncPreview(data);
+      if(!p.entries.length){
         toast("Nessun gioco Steam trovato nelle cache locali: apri Steam, fai login e lascia che carichi la Libreria (come per la cache Epic), poi riprova — oppure usa il passo 4 qui sotto.","warn");
-        return;
-      }
-      var prev=lsGet(LS.steamScan,null);
-      var removed=[];
-      if(Array.isArray(prev)&&prev.length){
-        var prevSet={}; prev.forEach(function(x){prevSet[String(x)]=1});
-        var newSet={}; ids.forEach(function(x){newSet[x]=1});
-        library.slice().forEach(function(id){
-          var g=getGame(id);
-          if(g&&g.custom&&g.steam&&prevSet[String(g.steam)]&&!newSet[String(g.steam)]){
-            library=library.filter(function(x){return x!==id});
-            delete customGames[id];
-            removed.push(g.title);
-          }
+      }else{
+        openSyncPreview([p],function(){
+          applySteamPreview(p);
+          toast("Libreria Steam letta dal client loggato: <b>"+p.ids.length+" giochi posseduti</b> ("+p.installedCount+" installati, "+(p.ids.length-p.installedCount)+" non installati)"+(p.unnamed?". "+p.unnamed+" senza nome non importati (sei offline? riprova con internet)":"")+".","ok");
+          if(p.removedTitles.length)toast("Sync Steam applicata: rimossi "+p.removedTitles.length+" personalizzati non più posseduti ("+p.removedTitles.slice(0,4).join(", ")+(p.removedTitles.length>4?"…":"")+"). Copia di ripristino disponibile in Importa.","warn");
+          enrichAfterSync();
         });
       }
-      saveLib(); saveCustom();
-      lsSet(LS.steamScan,ids);
-      importTitles(entries,"scansione Steam locale ("+entries.length+" posseduti, "+installedCount+" installati)",{store:"Steam"});
-      var unnamed=(data.meta&&data.meta.unnamed)||0;
-      toast("Libreria Steam letta dal client loggato: <b>"+ids.length+" giochi posseduti</b> ("+installedCount+" installati, "+(ids.length-installedCount)+" non installati)"+(unnamed?". "+unnamed+" senza nome non importati (sei offline? riprova con internet)":"")+".","ok");
-      var stEl=$("#steamStatus");
-      if(stEl)stEl.innerHTML="Ultima scansione Steam: <b>"+ids.length+" posseduti</b> ("+installedCount+" installati, "+(ids.length-installedCount)+" non installati)"+((data.meta&&data.meta.sources)?" · fonti: "+Object.keys(data.meta.sources).map(function(k){return (SOURCE_LABELS[k]||k)+" ×"+data.meta.sources[k]}).join(", "):"")+". I giochi trovati solo nelle locandine (<i>locandine Steam</i>) sono probabili: se non li possiedi, rimuovili dalla libreria.";
-      if(removed.length)toast("Sync Steam: rimossi "+removed.length+" personalizzati non più posseduti ("+removed.slice(0,4).join(", ")+(removed.length>4?"…":"")+").","warn");
-      var ebS=$("#btnEnrichSteam"); if(ebS)enrichFromSteam(ebS,true);
     }catch(e){
       toast("Scansione Steam disponibile solo in locale con <b>python server.py</b>: avvia il server e riprova.","bad");
+    }
+    btn.disabled=false; btn.innerHTML=old;
+  }
+  async function unifiedSync(btn){
+    var old=btn.innerHTML; btn.disabled=true; btn.innerHTML="Scansione Epic + Steam…";
+    try{
+      var results=await Promise.allSettled([fetchLauncherScan(),fetchSteamScan(false)]);
+      var epicData=results[0].status==="fulfilled"?results[0].value:null;
+      var steamData=results[1].status==="fulfilled"?results[1].value:null;
+      if(epicData)rememberEpicApps(epicData);
+      if(steamData)rememberSteamApps(steamData);
+      var sections=[],ep=null,sp=null;
+      if(epicData&&(epicData.names||[]).length){ep=epicSyncPreview(epicData);sections.push(ep);}
+      else sections.push({kind:"Epic (Launcher)",note:"Nessun gioco Epic trovato: apri il Launcher Epic, fai login e lascia caricare la libreria, poi riprova. Se il Launcher non è mai stato aperto su questo PC, usa la cartella Manifests o il metodo dal browser qui sotto."});
+      if(steamData){
+        sp=steamSyncPreview(steamData);
+        if(sp.entries.length)sections.push(sp);
+        else{sections.push({kind:"Steam (client loggato)",note:"Nessun gioco Steam con nome trovato nelle cache locali: apri Steam, fai login e lascia caricare la Libreria, poi riprova."}); sp=null;}
+      }else{
+        sections.push({kind:"Steam (client loggato)",note:"Scansione Steam non disponibile (server locale non attivo?)."});
+      }
+      if(!ep&&!sp){
+        toast("Nessun gioco trovato da Epic o Steam: controlla che i lanciatori siano loggati e riprova.","warn");
+      }else{
+        openSyncPreview(sections,function(){
+          if(ep){applyEpicPreview(ep); saveEpicScanReport(ep);}
+          if(sp){
+            applySteamPreview(sp);
+            toast("Libreria Steam letta dal client loggato: <b>"+sp.ids.length+" giochi posseduti</b> ("+sp.installedCount+" installati, "+(sp.ids.length-sp.installedCount)+" non installati)"+(sp.unnamed?". "+sp.unnamed+" senza nome non importati (sei offline? riprova con internet)":"")+".","ok");
+          }
+          enrichAfterSync();
+        });
+      }
+    }catch(e){
+      toast("Scansione unificata disponibile solo in locale con <b>python3 server.py</b>.","bad");
     }
     btn.disabled=false; btn.innerHTML=old;
   }
@@ -1820,6 +1965,13 @@ function bindEvents(){
   var btnSync=$("#btnSyncLib"); if(btnSync)btnSync.addEventListener("click",function(){syncFromLauncher(this)});
   var btnSteamScan=$("#btnSteamScan"); if(btnSteamScan)btnSteamScan.addEventListener("click",function(){syncFromSteam(this)});
   var btnSyncSteam=$("#btnSyncSteam"); if(btnSyncSteam)btnSyncSteam.addEventListener("click",function(){syncFromSteam(this)});
+  var btnUnified=$("#btnUnifiedScan"); if(btnUnified)btnUnified.addEventListener("click",function(){unifiedSync(this)});
+  var syncModal=$("#syncPreviewModal");
+  if(syncModal)syncModal.addEventListener("click",function(e){
+    if(e.target.closest("[data-confirm-sync]")){closeSyncPreview(true);return}
+    if(e.target.closest("[data-close-sync-preview]"))closeSyncPreview(false);
+  });
+  var btnUndoSync=$("#btnUndoSync"); if(btnUndoSync)btnUndoSync.addEventListener("click",restoreSyncBackup);
   var inpSteamFiles=$("#inputSteamFiles"); if(inpSteamFiles)inpSteamFiles.addEventListener("change",function(){if(this.files&&this.files[0])importSteamFiles(this.files);this.value=""});
   var inpSteamLib=$("#inputSteamLib"); if(inpSteamLib)inpSteamLib.addEventListener("change",function(){if(this.files&&this.files[0])importSteamLibraryFile(this.files[0]);this.value=""});
   var btnFetchOwned=$("#btnFetchSteamOwned"); if(btnFetchOwned)btnFetchOwned.addEventListener("click",function(){fetchSteamOwned(this)});
@@ -1835,7 +1987,9 @@ function bindEvents(){
     if(rm){var f2=liveFreeState.games[+rm.getAttribute("data-live-remove")]; if(f2){var m=liveFreeCatalogMatch(f2); if(m)removeFromLibrary(m.id); else {Object.keys(customGames).forEach(function(cid){var cg=customGames[cid]; if(cg&&((f2.appid&&String(cg.steam||"")===String(f2.appid))||norm(cg.title)===norm(f2.title)))removeFromLibrary(cid);});} renderLiveFree();}}
   });
   setTimeout(function(){
+    try{var savedReport=lsGet(LS.scanReport,null); if(savedReport){if(savedReport.steam)renderSteamScanReport(savedReport); renderUnifiedScanReport(savedReport);} showSyncUndoPanel();}catch(e){}
     fetchLauncherScan().then(function(d){rememberEpicApps(d);renderAll();}).catch(function(){});
+    fetchSteamScan(true).then(function(d){rememberSteamApps(d);renderAll();}).catch(function(){});
     var eb0=$("#btnEnrichSteam"); if(!eb0||eb0.disabled)return;
     var pending=Object.keys(customGames).filter(function(id){var g=customGames[id];return g&&!g.steam}).length;
     if(pending>20)enrichFromSteam(eb0,true);

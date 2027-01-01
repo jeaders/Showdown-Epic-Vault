@@ -40,6 +40,7 @@
 - **Indicatore spazio su ogni card**: “✓ Ci entra nei X GB liberi” / “✕ Supera i X GB liberi” in base allo spazio dichiarato nella scheda PC.
 - **Installati / non installati**: badge “✓ Già installato” / “○ Non installato” sulle card in libreria e filtri dedicati; la scheda mostra anche la provenienza del gioco dalla scansione (manifesto/cache/locale), salvata in libreria e nel backup.
 - **Libreria vuota al primo avvio**: si riempie solo importando i tuoi giochi Epic/Steam o aggiungendoli dal catalogo (nessun gioco dimostrativo preinstallato).
+- **Sincronizzazione sicura**: “Scansiona Epic + Steam” (e gli aggiornamenti dai singoli lanciatori) mostra prima un’anteprima di giochi aggiunti/rimossi e applica solo dopo conferma; ogni applicazione salva una copia ripristinabile (pannello in Importa) e l’ultimo report di scansione resta salvato nel browser. All’avvio, con `server.py` attivo, Steam viene riletto in modalità leggera per aggiornare i badge installati.
 - **Promemoria update**: filtro “Da ricontrollare” (giochi mai controllati o con controllo più vecchio di 30 giorni) e pulsante “Segna ricontrollato oggi” nella scheda di ogni gioco, con data dell’ultimo controllo sempre visibile.
 - **Export della libreria**: download **CSV** (compatibile Excel, con BOM UTF-8) e **PDF** tramite stampa della vista corrente — titolo, anno, genere, GB, verdetto, FPS stimati e ultimo controllo.
 - L’ultima sezione visitata viene ricordata al riavvio, come in un launcher vero.
