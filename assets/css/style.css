@@ -111,13 +111,20 @@ input,select,textarea{font:inherit;color:var(--txt)}
 .section-head h2 em{font-style:normal;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
 .toolbar{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip-sep{width:1px;height:24px;background:var(--line);align-self:center;margin:0 2px}
 .chip{padding:8px 15px;border-radius:99px;background:var(--panel);border:1px solid var(--line);font-weight:700;font-size:.82rem;color:var(--muted);transition:.2s}
 .chip:hover{color:#fff;border-color:var(--line2)}
 .chip.active{background:var(--grad);color:#fff;border-color:transparent;box-shadow:0 6px 18px rgba(139,92,246,.4)}
 .chip.ok.active{background:linear-gradient(92deg,#059669,#34d399)}
 .chip.warn.active{background:linear-gradient(92deg,#d97706,#fbbf24);color:#231a00}
 .chip.bad.active{background:linear-gradient(92deg,#e11d48,#fb7185)}
+.chip.f2p-chip.active{background:linear-gradient(92deg,#059669,#34d399)}
+.chip.steam-chip.active{background:linear-gradient(92deg,#0369a1,#38bdf8)}
 .result-line{color:var(--muted2);font-size:.83rem;margin:6px 0 16px}
+
+.gtag.store-epic{background:rgba(113,122,175,.18);border-color:rgba(113,122,175,.45);color:#c7d2fe}
+.gtag.store-steam{background:rgba(56,189,248,.14);border-color:rgba(56,189,248,.4);color:#bae6fd}
+.gtag.store-both{background:rgba(139,92,246,.16);border-color:rgba(139,92,246,.4);color:#ddd6fe}
 
 /* ---------- HERO ---------- */
 .hero{position:relative;border-radius:26px;overflow:hidden;min-height:440px;border:1px solid var(--line2);box-shadow:var(--shadow);isolation:isolate;background:#0a0c14}
@@ -181,6 +188,7 @@ input,select,textarea{font:inherit;color:var(--txt)}
 .verdict.v-compromise{background:linear-gradient(92deg,#fbbf24,#fb923c);color:#2b1700}
 .verdict.v-blocked{background:linear-gradient(92deg,#fb7185,#e11d48);color:#2b020a}
 .verdict.v-unknown{background:rgba(10,12,20,.8);color:#fff;border:1px solid var(--line2)}
+.installed-badge{position:absolute;left:11px;bottom:11px;z-index:3;font-size:.66rem;font-weight:900;letter-spacing:.05em;padding:6px 10px;border-radius:99px;background:rgba(5,6,10,.78);color:#6ee7b7;border:1px solid rgba(52,211,153,.6);backdrop-filter:blur(4px)}
 .fav-btn{position:absolute;top:10px;right:10px;z-index:3;width:34px;height:34px;border-radius:50%;background:rgba(5,6,10,.55);border:1px solid rgba(255,255,255,.25);color:#fff;font-size:1rem;backdrop-filter:blur(4px);transition:.2s}
 .fav-btn:hover{transform:scale(1.15)} .fav-btn.on{color:var(--amber);border-color:var(--amber);box-shadow:0 0 14px rgba(251,191,36,.5)}
 .card-body{padding:13px 15px 15px}
