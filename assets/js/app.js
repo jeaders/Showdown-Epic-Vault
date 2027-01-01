@@ -1770,15 +1770,17 @@ function bindEvents(){
   var inpSteamLib=$("#inputSteamLib"); if(inpSteamLib)inpSteamLib.addEventListener("change",function(){if(this.files&&this.files[0])importSteamLibraryFile(this.files[0]);this.value=""});
   var btnFetchOwned=$("#btnFetchSteamOwned"); if(btnFetchOwned)btnFetchOwned.addEventListener("click",function(){fetchSteamOwned(this)});
   var btnRefreshFree=$("#btnRefreshFree"); if(btnRefreshFree)btnRefreshFree.addEventListener("click",function(){fetchFreeGames()});
-  var freeStore=$("#freeStore"); if(freeStore)freeStore.addEventListener("change",renderFree);
-  var freeGrid=$("#freeGrid");
-  if(freeGrid)freeGrid.addEventListener("click",function(e){
-    var add=e.target.closest("[data-free-add]");
-    if(add){var f=freeState.games[+add.getAttribute("data-free-add")]; if(f){importTitles([f],"gratis "+f.store,{store:f.store});}return}
-    var rm=e.target.closest("[data-free-remove]");
-    if(rm){var f2=freeState.games[+rm.getAttribute("data-free-remove")]; if(f2){var m=freeCatalogMatch(f2); if(m)removeFromLibrary(m.id);}}
+  var freeGrids=["#freeSteamGrid","#freeEpicGrid"];
+  freeGrids.forEach(function(sel){
+    var grid=$(sel);
+    if(grid)grid.addEventListener("click",function(e){
+      var add=e.target.closest("[data-free-add]");
+      if(add){var f=freeState.games[+add.getAttribute("data-free-add")]; if(f){importTitles([f],"gratis "+f.store,{store:f.store});}return}
+      var rm=e.target.closest("[data-free-remove]");
+      if(rm){var f2=freeState.games[+rm.getAttribute("data-free-remove")]; if(f2){var m=freeCatalogMatch(f2); if(m)removeFromLibrary(m.id);}}
+    });
   });
-  var steamStatus=$("#steamStatus"); if(steamStatus)steamStatus.textContent="I manifesti Steam sono locali: avvia <code>python server.py</code> per la scansione automatica di tutte le librerie Steam.";
+  var steamStatus=$("#steamStatus"); if(steamStatus)steamStatus.textContent="I manifesti Steam sono locali: avvia <code>python server.py</code> per la scansione automatica di tutte le librerie Steam. Se non hai Steam installato o non ha giochi, usa il passo 4 (script o Web API) per l’intera libreria posseduta.";
   setTimeout(function(){
     fetchFreeGames();
     fetchLauncherScan().then(function(d){rememberEpicApps(d);renderAll();}).catch(function(){});
@@ -1900,30 +1902,31 @@ function removeFromLibrary(id){
       '</div></article>';
   }
   function renderFree(){
-    var grid=$("#freeGrid"); if(!grid)return;
-    var filter=($("#freeStore")||{}).value||"all";
-    var items=freeState.games.filter(function(f){return filter==="all"||String(f.store).toLowerCase()===filter.toLowerCase()});
-    if(freeState.loading){
-      grid.innerHTML='<div class="empty" style="grid-column:1/-1"><div class="empty-art">◌</div><h3>Carico le occasioni gratuite…</h3><p>Feed Steam (gratis/trending) + Epic (promo/vault).</p></div>';
-    }else if(!items.length){
-      grid.innerHTML=emptyHTML(freeState.error?"Caricamento non riuscito":"Nessun gioco gratis qui",
-        freeState.error||"Il feed non ha ancora prodotto risultati. Premi Aggiorna o avvia <code>python server.py</code> per i feed online.");
-    }else{
-      grid.innerHTML=items.map(freeCardHTML).join("");
-    }
-    var total=freeState.games.length;
-    var epic=freeState.games.filter(function(f){return f.store==="Epic"}).length;
-    var steam=freeState.games.filter(function(f){return f.store==="Steam"}).length;
-    var mine=items.filter(function(f){var m=freeCatalogMatch(f);return m&&inLibrary(m.id)}).length;
-    if($("#freeTotal"))$("#freeTotal").textContent=total;
-    if($("#freeEpic"))$("#freeEpic").textContent=epic;
-    if($("#freeSteam"))$("#freeSteam").textContent=steam;
-    if($("#freeMine"))$("#freeMine").textContent=mine;
-    if($("#navFreeCount"))$("#navFreeCount").textContent=total;
-    if($("#freeUpdated"))$("#freeUpdated").textContent=freeState.generatedAt?("Aggiornato: "+fmtDate(Date.parse(freeState.generatedAt))):(freeState.error?"Feed non disponibile":"Feed non ancora caricato");
-    if($("#freeResultLine"))$("#freeResultLine").textContent=total+" gratuiti · "+epic+" Epic · "+steam+" Steam · "+mine+" in libreria"+(freeState.errors&&freeState.errors.length?" · feed parziali":"");
+  var steamGrid=$("#freeSteamGrid"), epicGrid=$("#freeEpicGrid");
+  if(!steamGrid||!epicGrid)return;
+  var steamItems=freeState.games.map(function(f,i){return {f:f,i:i}}).filter(function(x){return x.f.store==="Steam"});
+  var epicItems=freeState.games.map(function(f,i){return {f:f,i:i}}).filter(function(x){return x.f.store==="Epic"});
+  if(freeState.loading){
+    steamGrid.innerHTML='<div class="empty" style="grid-column:1/-1"><div class="empty-art">◌</div><h3>Carico…</h3><p>Feed Steam + Epic.</p></div>';
+    epicGrid.innerHTML='<div class="empty" style="grid-column:1/-1"><div class="empty-art">◌</div><h3>Carico…</h3><p>Feed Steam + Epic.</p></div>';
+  }else{
+    steamGrid.innerHTML=steamItems.length?steamItems.map(function(x){return freeCardHTML(x.f,x.i)}).join(""):emptyHTML(freeState.error?"Caricamento non riuscito":"Nessun gioco gratis qui",freeState.error||"Il feed Steam non ha restituito risultati. Premi Aggiorna o avvia <code>python server.py</code>.");
+    epicGrid.innerHTML=epicItems.length?epicItems.map(function(x){return freeCardHTML(x.f,x.i)}).join(""):emptyHTML(freeState.error?"Caricamento non riuscito":"Nessun gioco gratis qui",freeState.error||"Il feed Epic non ha restituito risultati. Premi Aggiorna o avvia <code>python server.py</code>.");
   }
-  async function fetchFreeGames(silent){
+  var total=freeState.games.length;
+  var epic=freeState.games.filter(function(f){return f.store==="Epic"}).length;
+  var steam=freeState.games.filter(function(f){return f.store==="Steam"}).length;
+  var mine=freeState.games.filter(function(f){var m=freeCatalogMatch(f);return m&&inLibrary(m.id)}).length;
+  if($("#freeTotal"))$("#freeTotal").textContent=total;
+  if($("#freeSteam"))$("#freeSteam").textContent=steam;
+  if($("#freeEpic"))$("#freeEpic").textContent=epic;
+  if($("#freeMine"))$("#freeMine").textContent=mine;
+  if($("#navFreeCount"))$("#navFreeCount").textContent=total;
+  if($("#freeUpdated"))$("#freeUpdated").textContent=freeState.generatedAt?("Aggiornato: "+fmtDate(Date.parse(freeState.generatedAt))):(freeState.error?"Feed non disponibile":"Feed non ancora caricato");
+  if($("#freeResultLine"))$("#freeResultLine").textContent=total+" gratuiti · "+epic+" Epic · "+steam+" Steam · "+mine+" in libreria"+(freeState.errors&&freeState.errors.length?" · feed parziali":"");
+}
+
+async function fetchFreeGames(silent){
     var btn=$("#btnRefreshFree");
     if(btn){btn.disabled=true;btn.innerHTML="Aggiorno…"}
     freeState.loading=true; freeState.error=null; renderFree();

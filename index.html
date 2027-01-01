@@ -239,7 +239,6 @@
       <div class="toolbar">
         <div class="row gap">
           <button class="btn primary" id="btnRefreshFree">🔄 Aggiorna gratis</button>
-          <select id="freeStore" class="select"><option value="all">Tutti</option><option value="Steam">♠ Steam</option><option value="Epic">🎮 Epic</option></select>
         </div>
         <span class="muted small" id="freeUpdated">Feed non ancora caricato</span>
       </div>
@@ -250,7 +249,16 @@
         <article class="stat c-violet"><span class="stat-ic">★</span><div><b id="freeMine">0</b><p>Nella tua libreria</p></div></article>
       </div>
       <p class="result-line" id="freeResultLine"></p>
-      <div class="grid cards" id="freeGrid"></div>
+      <section class="panel" style="margin-bottom:18px">
+        <h3>Gratis su Steam (feed trending / nuovi rilasci)</h3>
+        <p class="muted small">Titoli gratuiti in tendenza e nuovi rilasci gratuiti dallo store Steam. Ogni scheda conserva l’AppID per recuperare copertine e requisiti.</p>
+        <div class="grid cards" id="freeSteamGrid"></div>
+      </section>
+      <section class="panel">
+        <h3>Gratis su Epic (promo / vault della settimana)</h3>
+        <p class="muted small">Promozioni e vault Epic con date di inizio/fine. Per codici/vault usa “Riscatta su Epic”.</p>
+        <div class="grid cards" id="freeEpicGrid"></div>
+      </section>
       <div class="panel">
         <h3>Come funziona il feed</h3>
         <p class="muted small">Steam non espone uno storico “diventato gratis”: il feed usa la pagina gratuita/trending del store e mostra i titoli gratuiti disponibili, inclusi le demo quando vengono proposte così. Epic invece pubblica promozioni e vault con date di inizio/fine; per i codici/vault serve il clic “Riscatta” sul link. I dati sono letti dal server locale e cachati per 20 minuti: nessuna tua credenziale viene inviata.</p>
